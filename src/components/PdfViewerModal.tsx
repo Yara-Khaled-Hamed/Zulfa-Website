@@ -54,12 +54,29 @@ export function PdfViewerModal({ title, url, onClose }: PdfViewerModalProps) {
           </div>
         </div>
 
-        <div className="flex-1 bg-slate-100">
-          <iframe
-            src={pdf.embedUrl}
-            title={title}
-            className="w-full h-full border-0"
-          />
+        <div className="flex-1 bg-slate-100 flex items-center justify-center">
+          {pdf.isTelegramPrivate || !pdf.embedUrl ? (
+            <div className="max-w-md bg-white border border-slate-200 rounded-xl p-6 text-center space-y-4">
+              <p className="text-sm text-slate-700 leading-relaxed">
+                هذا الملف مرفوع في قناة تليجرام خاصة ولا يسمح تليجرام بعرضه داخل إطار خارجي؛ يمكنك فتحه مباشرة في تليجرام.
+              </p>
+              <a
+                href={pdf.originalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#064E3B] text-white text-sm font-medium rounded-lg hover:bg-[#053e2f]"
+              >
+                <span>فتح الملف في تليجرام</span>
+                <ExternalLink className="w-4 h-4" />
+              </a>
+            </div>
+          ) : (
+            <iframe
+              src={pdf.embedUrl}
+              title={title}
+              className="w-full h-full border-0"
+            />
+          )}
         </div>
       </div>
     </div>

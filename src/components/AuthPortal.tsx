@@ -1,11 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import {
   createUserWithEmailAndPassword,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
   reload,
   sendEmailVerification,
   signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
+  updatePassword,
   type User,
 } from 'firebase/auth';
 import {
@@ -21,18 +24,26 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { auth, firebaseProjectId, googleProvider, sha256Hex } from '../lib/firebase';
-import { createOrUpdateStudentProfile } from '../lib/academyService';
-import type { Cohort, StudentProfile } from '../types/academy';
+import {
+  createOrUpdateStudentProfile,
+  markPreEnrolledClaimed,
+  saveAdminOwnPassword,
+  updateStudentOwnAccount,
+} from '../lib/academyService';
+import type { Cohort, PreEnrolledStudent, StudentProfile } from '../types/academy';
 
 interface AuthPortalProps {
   user: User | null;
   cohorts: Cohort[];
   existingProfile: StudentProfile | null;
   pinUnlocked: boolean;
+  isAdmin: boolean;
+  adminUnlocked: boolean;
+  adminPasswordHash: string | null;
+  preEnrolled: PreEnrolledStudent | null;
   onPinUnlocked: () => void;
   onProfileSaved: (profile: StudentProfile) => void;
-  onOpenAdminBootstrap?: () => void;
-  isAdmin: boolean;
+  onAdminUnlocked: (newHash?: string) => void;
 }
 
 export function AuthPortal({
@@ -40,10 +51,13 @@ export function AuthPortal({
   cohorts,
   existingProfile,
   pinUnlocked,
+  isAdmin,
+  adminUnlocked,
+  adminPasswordHash,
+  preEnrolled,
   onPinUnlocked,
   onProfileSaved,
-  onOpenAdminBootstrap,
-  isAdmin,
+  onAdminUnlocked,
 }: AuthPortalProps) {
   const [authMode, setAuthMode] = useState<'google' | 'password'>('google');
   const [passwordFlow, setPasswordFlow] = useState<'login' | 'register'>('login');
@@ -60,13 +74,24 @@ export function AuthPortal({
   const isInIframe = typeof window !== 'undefined' && window.self !== window.top;
 
   // Onboarding / Cohort Enrollment State
-  const [fullName, setFullName] = useState(user?.displayName || '');
-  const [selectedCohortId, setSelectedCohortId] = useState(cohorts[0]?.id || '');
+  const [fullName, setFullName] = useState(user?.displayName || preEnrolled?.fullName || '');
+  const [selectedCohortId, setSelectedCohortId] = useState(
+    preEnrolled?.cohortId || cohorts[0]?.id || ''
+  );
   const [cohortCode, setCohortCode] = useState('');
   const [personalPin, setPersonalPin] = useState('');
 
   // Returning PIN Lock State
   const [unlockPin, setUnlockPin] = useState('');
+
+  // Admin Password Gate State
+  const [adminPinInput, setAdminPinInput] = useState('');
+  const [adminPinConfirm, setAdminPinConfirm] = useState('');
+
+  // Pre-enrolled / Mandatory Password Change State
+  const [defaultPinVerify, setDefaultPinVerify] = useState('123456');
+  const [newPersonalPass, setNewPersonalPass] = useState('');
+  const [confirmPersonalPass, setConfirmPersonalPass] = useState('');
 
   const handleGoogleSignIn = async () => {
     setErrorMsg('');
@@ -135,7 +160,31 @@ export function AuthPortal({
           'تم إنشاء الحساب وإرسال رابط تفعيل إلى بريدك الإلكتروني. يرجى تأكيد البريد ثم الضغط على تحديث الحالة.'
         );
       } else {
-        await signInWithEmailAndPassword(auth, trimmedEmail, passwordInput);
+        try {
+          await signInWithEmailAndPassword(auth, trimmedEmail, passwordInput);
+        } catch (loginErr: unknown) {
+          const loginCode = (loginErr as { code?: string })?.code || 'unknown';
+          if (
+            (loginCode === 'auth/invalid-credential' || loginCode === 'auth/user-not-found') &&
+            passwordInput.trim() === '123456'
+          ) {
+            try {
+              const cred = await createUserWithEmailAndPassword(auth, trimmedEmail, '123456');
+              await sendEmailVerification(cred.user);
+              setInfoMsg(
+                'تم تجهيز حسابك المبدئي بكلمة المرور الافتراضية (123456) وإرسال رابط تفعيل إلى بريدك الإلكتروني. بعد تأكيد البريد أو الدخول بحساب Google سيُطلب منك تغيير كلمة المرور فوراً.'
+              );
+              return;
+            } catch (createErr: unknown) {
+              const createCode = (createErr as { code?: string })?.code || 'unknown';
+              if (createCode === 'auth/email-already-in-use') {
+                throw loginErr;
+              }
+              throw createErr;
+            }
+          }
+          throw loginErr;
+        }
       }
     } catch (err: unknown) {
       console.error('Email/password auth error:', err);
@@ -172,6 +221,174 @@ export function AuthPortal({
       }
     } catch {
       setErrorMsg('تعذر تحديث حالة التحقق، حاول مرة أخرى.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const syncAuthPasswordIfPresent = async (newPass: string, fallbackCurrentPass?: string) => {
+    if (!user || !user.email) return;
+    const hasPasswordProvider = user.providerData.some((p) => p.providerId === 'password');
+    if (!hasPasswordProvider) return;
+
+    try {
+      await updatePassword(user, newPass);
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code;
+      if (code === 'auth/requires-recent-login' && fallbackCurrentPass) {
+        try {
+          const cred = EmailAuthProvider.credential(user.email, fallbackCurrentPass);
+          await reauthenticateWithCredential(user, cred);
+          await updatePassword(user, newPass);
+        } catch {
+          // Keep Firestore pinHash updated even if Firebase Auth reauth could not complete silently
+        }
+      }
+    }
+  };
+
+  const handleAdminGateSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user || !user.email) return;
+    setErrorMsg('');
+
+    const entered = adminPinInput.trim();
+    if (!entered) {
+      setErrorMsg('يرجى إدخال كلمة مرور المشرف الخاصة بهذا البريد.');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      if (!adminPasswordHash) {
+        if (entered.length < 4) {
+          setErrorMsg('يجب أن تتكون كلمة مرور المشرف من 4 خانات على الأقل.');
+          setBusy(false);
+          return;
+        }
+        if (entered !== adminPinConfirm.trim()) {
+          setErrorMsg('كلمتا المرور غير متطابقتين.');
+          setBusy(false);
+          return;
+        }
+        const savedHash = await saveAdminOwnPassword({
+          uid: user.uid,
+          email: user.email,
+          name: user.displayName || 'مشرف الأكاديمية',
+          plainPassword: entered,
+        });
+        sessionStorage.setItem(`zulfi_admin_unlocked_${user.uid}`, '1');
+        onAdminUnlocked(savedHash);
+      } else {
+        const enteredHash = await sha256Hex(entered);
+        if (enteredHash !== adminPasswordHash) {
+          setErrorMsg('كلمة مرور المشرف غير صحيحة لهذا البريد.');
+          setBusy(false);
+          return;
+        }
+        sessionStorage.setItem(`zulfi_admin_unlocked_${user.uid}`, '1');
+        onAdminUnlocked();
+      }
+    } catch {
+      setErrorMsg('تعذر التحقق من كلمة مرور المشرف. حاول مرة أخرى.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleForceChangePassword = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user || !existingProfile) return;
+    setErrorMsg('');
+
+    const cleanNew = newPersonalPass.trim();
+    if (cleanNew.length < 6) {
+      setErrorMsg('يجب أن تتكون كلمة المرور الجديدة من 6 خانات على الأقل.');
+      return;
+    }
+    if (cleanNew === '123456') {
+      setErrorMsg('يرجى اختيار كلمة مرور جديدة مختلفة عن كلمة المرور الافتراضية (123456).');
+      return;
+    }
+    if (cleanNew !== confirmPersonalPass.trim()) {
+      setErrorMsg('كلمتا المرور غير متطابقتين.');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      await syncAuthPasswordIfPresent(cleanNew, '123456');
+      const updated = await updateStudentOwnAccount({
+        uid: user.uid,
+        fullName: existingProfile.fullName,
+        newPinPlain: cleanNew,
+      });
+      sessionStorage.setItem(`zulfi_pin_verified_${user.uid}`, '1');
+      onProfileSaved(updated);
+      onPinUnlocked();
+    } catch {
+      setErrorMsg('تعذر تحديث كلمة المرور. يرجى المحاولة مرة أخرى.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCompletePreEnrolled = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user || !user.email || !preEnrolled) return;
+    setErrorMsg('');
+
+    const enteredDefault = defaultPinVerify.trim();
+    const cleanNew = newPersonalPass.trim();
+    const cleanName = (fullName || preEnrolled.fullName).trim();
+
+    if (cleanName.length < 2) {
+      setErrorMsg('يرجى التحقق من كتابة الاسم الكامل.');
+      return;
+    }
+    if (!enteredDefault) {
+      setErrorMsg('يرجى إدخال كلمة المرور الافتراضية الحالية (123456).');
+      return;
+    }
+    if (cleanNew.length < 6) {
+      setErrorMsg('يجب أن تتكون كلمة المرور الجديدة من 6 خانات على الأقل.');
+      return;
+    }
+    if (cleanNew === '123456') {
+      setErrorMsg('لا يمكن الإبقاء على كلمة المرور الافتراضية (123456). يرجى اختيار كلمة مرور شخصية جديدة.');
+      return;
+    }
+    if (cleanNew !== confirmPersonalPass.trim()) {
+      setErrorMsg('كلمتا المرور الجديدتان غير متطابقتين.');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const enteredDefaultHash = await sha256Hex(enteredDefault);
+      if (enteredDefaultHash !== preEnrolled.defaultPinHash) {
+        setErrorMsg('كلمة المرور الافتراضية غير صحيحة (كلمة المرور الافتراضية هي 123456).');
+        setBusy(false);
+        return;
+      }
+
+      await syncAuthPasswordIfPresent(cleanNew, enteredDefault);
+
+      const saved = await createOrUpdateStudentProfile({
+        uid: user.uid,
+        fullName: cleanName,
+        email: user.email,
+        cohortId: preEnrolled.cohortId,
+        cohortName: preEnrolled.cohortName,
+        pinPlain: cleanNew,
+        mustChangePassword: false,
+      });
+      await markPreEnrolledClaimed(preEnrolled.email);
+      sessionStorage.setItem(`zulfi_pin_verified_${user.uid}`, '1');
+      onProfileSaved(saved);
+      onPinUnlocked();
+    } catch {
+      setErrorMsg('تعذر تفعيل حساب الطالب في الدفعة. حاول مرة أخرى أو تواصل مع الإدارة.');
     } finally {
       setBusy(false);
     }
@@ -215,6 +432,7 @@ export function AuthPortal({
         cohortId: targetCohort.id,
         cohortName: targetCohort.name,
         pinPlain: personalPin.trim(),
+        mustChangePassword: false,
       });
       sessionStorage.setItem(`zulfi_pin_verified_${user.uid}`, '1');
       onProfileSaved(saved);
@@ -290,7 +508,156 @@ export function AuthPortal({
     );
   }
 
-  // Case B: User verified, profile exists, needs personal secret PIN to unlock portal
+  // Case A2: Authorized Admin Email -> must unlock with email-specific admin password
+  if (user && user.emailVerified && isAdmin && !adminUnlocked) {
+    const isSettingInitial = !adminPasswordHash;
+    return (
+      <section className="max-w-lg mx-auto px-4 py-16">
+        <div className="bg-white border border-slate-200 rounded-xl p-8 space-y-6">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-xs font-medium text-[#064E3B]">
+              <ShieldCheck className="w-4 h-4" />
+              <span>حساب إداري مصرح له</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono" dir="ltr">{user.email}</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">
+              {isSettingInitial ? 'تعيين كلمة مرور لوحة الإدارة' : 'تأكيد كلمة مرور المشرف'}
+            </h1>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              {isSettingInitial
+                ? 'نظراً لأن هذا البريد مخول لإدارة الأكاديمية، أنشئ كلمة مرور خاصة بهذا البريد لفتح تبويب إدارة الأكاديمية.'
+                : 'لا تظهر لوحة إدارة الأكاديمية إلا بعد إدخال كلمة المرور الخاصة بهذا البريد الإداري.'}
+            </p>
+          </div>
+
+          <form onSubmit={handleAdminGateSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="admin-pin-input" className="block text-sm font-medium text-slate-700">
+                {isSettingInitial ? 'كلمة المرور الإدارية الجديدة (٤ خانات فأكثر)' : 'كلمة مرور المشرف'}
+              </label>
+              <div className="relative">
+                <input
+                  id="admin-pin-input"
+                  type="password"
+                  value={adminPinInput}
+                  onChange={(e) => setAdminPinInput(e.target.value)}
+                  placeholder="أدخل كلمة المرور الخاصة بالإدارة"
+                  className="w-full px-4 py-2.5 border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#064E3B]/25 focus:border-[#064E3B]"
+                  required
+                />
+                <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-3.5" />
+              </div>
+            </div>
+
+            {isSettingInitial && (
+              <div className="space-y-1.5">
+                <label htmlFor="admin-pin-confirm" className="block text-sm font-medium text-slate-700">
+                  تأكيد كلمة المرور الإدارية
+                </label>
+                <input
+                  id="admin-pin-confirm"
+                  type="password"
+                  value={adminPinConfirm}
+                  onChange={(e) => setAdminPinConfirm(e.target.value)}
+                  placeholder="أعد كتابة كلمة المرور"
+                  className="w-full px-4 py-2.5 border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#064E3B]/25 focus:border-[#064E3B]"
+                  required
+                />
+              </div>
+            )}
+
+            {errorMsg && (
+              <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+                {errorMsg}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full py-2.5 px-5 bg-[#064E3B] text-white text-sm font-medium rounded-lg hover:bg-[#053e2f] disabled:opacity-60 transition-colors cursor-pointer"
+            >
+              {busy
+                ? 'جارٍ التحقق...'
+                : isSettingInitial
+                ? 'حفظ كلمة المرور وفتح لوحة الإدارة'
+                : 'فتح تبويب إدارة الأكاديمية'}
+            </button>
+          </form>
+        </div>
+      </section>
+    );
+  }
+
+  // Case B1: Existing student profile flagged to change default password
+  if (user && existingProfile && existingProfile.mustChangePassword) {
+    return (
+      <section className="max-w-lg mx-auto px-4 py-16">
+        <div className="bg-white border border-slate-200 rounded-xl p-8 space-y-6">
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-[#064E3B]">
+              {existingProfile.cohortName} · {existingProfile.email}
+            </p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">
+              تغيير كلمة المرور الافتراضية
+            </h1>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              مرحباً يا {existingProfile.fullName}. لحماية حسابك، يرجى استبدال كلمة المرور الافتراضية بكلمة مرور شخصية جديدة قبل الدخول إلى البوابة.
+            </p>
+          </div>
+
+          <form onSubmit={handleForceChangePassword} className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="force-new-pass" className="block text-sm font-medium text-slate-700">
+                كلمة المرور الجديدة (٦ خانات فأكثر)
+              </label>
+              <input
+                id="force-new-pass"
+                type="password"
+                value={newPersonalPass}
+                onChange={(e) => setNewPersonalPass(e.target.value)}
+                placeholder="أدخل كلمة مرور شخصية جديدة"
+                className="w-full px-4 py-2.5 border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#064E3B]/25 focus:border-[#064E3B]"
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="force-confirm-pass" className="block text-sm font-medium text-slate-700">
+                تأكيد كلمة المرور الجديدة
+              </label>
+              <input
+                id="force-confirm-pass"
+                type="password"
+                value={confirmPersonalPass}
+                onChange={(e) => setConfirmPersonalPass(e.target.value)}
+                placeholder="أعد كتابة كلمة المرور الجديدة"
+                className="w-full px-4 py-2.5 border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#064E3B]/25 focus:border-[#064E3B]"
+                required
+              />
+            </div>
+
+            {errorMsg && (
+              <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+                {errorMsg}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full py-2.5 px-5 bg-[#064E3B] text-white text-sm font-medium rounded-lg hover:bg-[#053e2f] disabled:opacity-60 transition-colors cursor-pointer"
+            >
+              {busy ? 'جارٍ التحديث...' : 'اعتماد كلمة المرور الجديدة ودخول المنصة'}
+            </button>
+          </form>
+        </div>
+      </section>
+    );
+  }
+
+  // Case B2: User verified, profile exists, needs personal secret PIN to unlock portal
   if (user && existingProfile && !pinUnlocked) {
     return (
       <section className="max-w-lg mx-auto px-4 py-16">
@@ -345,7 +712,111 @@ export function AuthPortal({
     );
   }
 
-  // Case C: User signed in & verified, needs to complete Cohort Enrollment & Personal Secret PIN
+  // Case C1: Pre-enrolled student from Excel -> first login -> forced password change from 123456
+  if (user && !existingProfile && preEnrolled) {
+    return (
+      <section className="max-w-xl mx-auto px-4 py-12">
+        <div className="bg-white border border-slate-200 rounded-xl p-8 space-y-6">
+          <div className="space-y-2 border-b border-slate-100 pb-5">
+            <p className="text-xs font-medium text-[#064E3B]">
+              مسجّل مسبقاً في {preEnrolled.cohortName} · {user.email}
+            </p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">
+              مرحباً يا {preEnrolled.fullName}
+            </h1>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              أدرجت إدارة الأكاديمية اسمك وبريدك ضمن الدفعة بكلمة المرور الافتراضية (<span className="font-mono font-semibold text-slate-900" dir="ltr">123456</span>). يرجى تغيير كلمة المرور الآن إلى كلمة مرور شخصية خاصة بك لإتمام التفعيل.
+            </p>
+          </div>
+
+          <form onSubmit={handleCompletePreEnrolled} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-slate-700">الاسم المسجل</label>
+                <input
+                  type="text"
+                  value={fullName || preEnrolled.fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm text-slate-900"
+                  required
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-slate-700">الدفعة المعينة</label>
+                <input
+                  type="text"
+                  value={preEnrolled.cohortName}
+                  disabled
+                  className="w-full px-3.5 py-2 border border-slate-200 bg-slate-50 text-slate-600 rounded-lg text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="default-pin-verify" className="block text-xs font-medium text-slate-700">
+                كلمة المرور الافتراضية الحالية (من ١ إلى ٦)
+              </label>
+              <input
+                id="default-pin-verify"
+                type="password"
+                value={defaultPinVerify}
+                onChange={(e) => setDefaultPinVerify(e.target.value)}
+                className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm text-slate-900"
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label htmlFor="pre-new-pass" className="block text-xs font-medium text-slate-700">
+                  كلمة المرور الجديدة (٦ خانات فأكثر)
+                </label>
+                <input
+                  id="pre-new-pass"
+                  type="password"
+                  value={newPersonalPass}
+                  onChange={(e) => setNewPersonalPass(e.target.value)}
+                  placeholder="اختر كلمة مرور جديدة"
+                  className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm text-slate-900"
+                  required
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="pre-confirm-pass" className="block text-xs font-medium text-slate-700">
+                  تأكيد كلمة المرور الجديدة
+                </label>
+                <input
+                  id="pre-confirm-pass"
+                  type="password"
+                  value={confirmPersonalPass}
+                  onChange={(e) => setConfirmPersonalPass(e.target.value)}
+                  placeholder="أعد كتابة كلمة المرور"
+                  className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm text-slate-900"
+                  required
+                />
+              </div>
+            </div>
+
+            {errorMsg && (
+              <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+                {errorMsg}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full py-2.5 px-5 bg-[#064E3B] text-white text-sm font-medium rounded-lg hover:bg-[#053e2f] disabled:opacity-60 transition-colors cursor-pointer"
+            >
+              {busy ? 'جارٍ التفعيل...' : 'تغيير كلمة المرور ودخول الدفعة'}
+            </button>
+          </form>
+        </div>
+      </section>
+    );
+  }
+
+  // Case C2: User signed in & verified, needs to complete Cohort Enrollment & Personal Secret PIN
   if (user && !existingProfile) {
     const activeCohortObj = cohorts.find((c) => c.id === (selectedCohortId || cohorts[0]?.id));
     return (
@@ -366,15 +837,6 @@ export function AuthPortal({
               <p className="text-slate-700">
                 لم يتم تفعيل أي دفعة دراسية في المنصة حتى الآن.
               </p>
-              {isAdmin && onOpenAdminBootstrap && (
-                <button
-                  type="button"
-                  onClick={onOpenAdminBootstrap}
-                  className="px-5 py-2.5 bg-[#064E3B] text-white text-sm font-medium rounded-lg hover:bg-[#053e2f] cursor-pointer"
-                >
-                  الانتقال إلى لوحة الإدارة لإنشاء الدفعات
-                </button>
-              )}
             </div>
           ) : (
             <form onSubmit={handleCompleteEnrollment} className="space-y-5">
@@ -460,15 +922,6 @@ export function AuthPortal({
                 >
                   {busy ? 'جارٍ التسجيل...' : 'تأكيد التسجيل ودخول المنصة'}
                 </button>
-                {isAdmin && onOpenAdminBootstrap && (
-                  <button
-                    type="button"
-                    onClick={onOpenAdminBootstrap}
-                    className="px-4 py-2.5 border border-slate-300 text-slate-700 text-sm font-medium rounded-lg hover:bg-slate-50 cursor-pointer"
-                  >
-                    الدخول كمشرف إلى لوحة الإدارة
-                  </button>
-                )}
               </div>
             </form>
           )}

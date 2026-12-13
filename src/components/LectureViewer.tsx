@@ -8,18 +8,17 @@ import {
   ExternalLink,
   Eye,
   FileText,
-  Headphones,
   Lock,
   PlayCircle,
 } from 'lucide-react';
 import {
   formatArabicDateTime,
-  getAudioUrlInfo,
   getEmbedVideoInfo,
   getMaterialTypeLabel,
   getPdfUrlInfo,
   getQuizWindowState,
 } from '../lib/scheduleUtils';
+import { AudioRecordingPlayer } from './AudioRecordingPlayer';
 import { PdfViewerModal } from './PdfViewerModal';
 import type { Lecture, Quiz, QuizSubmission } from '../types/academy';
 
@@ -44,7 +43,7 @@ export function LectureViewer({
 
   const video = getEmbedVideoInfo(lecture.videoUrl);
   const hasVideo = Boolean(lecture.videoUrl && lecture.videoUrl.trim());
-  const audioInfo = lecture.audioUrl?.trim() ? getAudioUrlInfo(lecture.audioUrl) : null;
+  const hasAudio = Boolean(lecture.audioUrl && lecture.audioUrl.trim());
   const quizState = linkedQuiz ? getQuizWindowState(linkedQuiz, nowMs) : null;
 
   return (
@@ -81,79 +80,73 @@ export function LectureViewer({
               </p>
             </div>
 
-            {/* Video Player (shown when videoUrl exists, or fallback message if neither video nor audio) */}
-            {(hasVideo || !audioInfo) && (
-              <div className="aspect-video w-full rounded-lg overflow-hidden bg-slate-900 border border-slate-200">
-                {video.kind === 'iframe' && video.src ? (
+            {/* Video Player (shown only when videoUrl exists, or fallback message if neither video nor audio) */}
+            {(hasVideo || !hasAudio) && (
+              video.kind === 'telegram-embed' && video.src ? (
+                <div className="border border-slate-200 rounded-lg p-4 bg-slate-50 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-800">تسجيل المحاضرة عبر تليجرام</span>
+                    <a
+                      href={video.openUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#064E3B] hover:underline"
+                    >
+                      <span>فتح في تليجرام</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
                   <iframe
                     src={video.src}
                     title={lecture.title}
-                    className="w-full h-full"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
+                    className="w-full h-80 rounded-md border border-slate-200 bg-white"
                   />
-                ) : video.kind === 'video' && video.src ? (
-                  <video src={video.src} controls className="w-full h-full" />
-                ) : video.src ? (
-                  <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-white space-y-4">
-                    <PlayCircle className="w-12 h-12 text-emerald-300" />
-                    <p className="text-sm text-slate-200">
-                      التسجيل المرئي متاح عبر الرابط المرفق لهذه المحاضرة
-                    </p>
-                    <a
-                      href={video.src}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#064E3B] text-white text-sm font-medium rounded-lg hover:bg-[#053e2f]"
-                    >
-                      <span>فتح تسجيل المحاضرة</span>
-                      <ExternalLink className="w-4 h-4" />
-                    </a>
-                  </div>
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-slate-400 text-sm">
-                    لم يُضف رابط فيديو لهذه المحاضرة بعد.
-                  </div>
-                )}
-              </div>
+                </div>
+              ) : (
+                <div className="aspect-video w-full rounded-lg overflow-hidden bg-slate-900 border border-slate-200">
+                  {video.kind === 'iframe' && video.src ? (
+                    <iframe
+                      src={video.src}
+                      title={lecture.title}
+                      className="w-full h-full"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  ) : video.kind === 'video' && video.src ? (
+                    <video src={video.src} controls className="w-full h-full" />
+                  ) : video.src ? (
+                    <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-white space-y-4">
+                      <PlayCircle className="w-12 h-12 text-emerald-300" />
+                      <p className="text-sm text-slate-200">
+                        {video.kind === 'telegram-link'
+                          ? 'محتوى المحاضرة متاح عبر قناة تليجرام الخاصة المرفقة'
+                          : 'التسجيل المرئي متاح عبر الرابط المرفق لهذه المحاضرة'}
+                      </p>
+                      <a
+                        href={video.openUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#064E3B] text-white text-sm font-medium rounded-lg hover:bg-[#053e2f]"
+                      >
+                        <span>{video.kind === 'telegram-link' ? 'فتح في تليجرام' : 'فتح تسجيل المحاضرة'}</span>
+                        <ExternalLink className="w-4 h-4" />
+                      </a>
+                    </div>
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-slate-400 text-sm">
+                      لم يُضف رابط فيديو لهذه المحاضرة بعد.
+                    </div>
+                  )}
+                </div>
+              )
             )}
 
-            {/* Direct Lecture Audio Player & Download */}
-            {audioInfo && (
-              <div className="border border-slate-200 rounded-lg p-5 bg-slate-50 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                    <Headphones className="w-4 h-4 text-[#064E3B]" />
-                    <span>التسجيل الصوتي للمحاضرة</span>
-                  </div>
-                  <a
-                    href={audioInfo.downloadUrl}
-                    download
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#064E3B] text-white text-xs font-medium rounded-lg hover:bg-[#053e2f]"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>تحميل الصوت على الجهاز</span>
-                  </a>
-                </div>
-
-                {audioInfo.isDriveIframe ? (
-                  <iframe
-                    src={audioInfo.drivePreviewUrl}
-                    title={`صوت: ${lecture.title}`}
-                    className="w-full h-24 rounded-md border border-slate-200 bg-white"
-                    allow="autoplay"
-                  />
-                ) : (
-                  <audio
-                    controls
-                    preload="metadata"
-                    src={audioInfo.streamUrl}
-                    className="w-full"
-                  />
-                )}
-              </div>
+            {/* Dedicated Voice/Recording Audio Player */}
+            {hasAudio && lecture.audioUrl && (
+              <AudioRecordingPlayer
+                title="التسجيل الصوتي للمحاضرة"
+                url={lecture.audioUrl}
+              />
             )}
 
             {/* Scholarly Summary */}
@@ -182,40 +175,9 @@ export function LectureViewer({
                 <ul className="divide-y divide-slate-200">
                   {lecture.materials.map((mat, idx) => {
                     if (mat.type === 'audio') {
-                      const matAudio = getAudioUrlInfo(mat.url);
                       return (
-                        <li key={`${mat.title}-${idx}`} className="py-3.5 first:pt-0 last:pb-0 space-y-2.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 text-sm font-medium text-slate-900 min-w-0">
-                              <Headphones className="w-4 h-4 shrink-0 text-[#064E3B]" />
-                              <span className="truncate">{mat.title}</span>
-                            </div>
-                            <a
-                              href={matAudio.downloadUrl}
-                              download
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 px-2.5 py-1 border border-slate-300 bg-white text-slate-700 text-xs font-medium rounded-md hover:bg-slate-50 shrink-0"
-                            >
-                              <Download className="w-3 h-3" />
-                              <span>تحميل</span>
-                            </a>
-                          </div>
-                          {matAudio.isDriveIframe ? (
-                            <iframe
-                              src={matAudio.drivePreviewUrl}
-                              title={mat.title}
-                              className="w-full h-20 rounded border border-slate-200 bg-white"
-                              allow="autoplay"
-                            />
-                          ) : (
-                            <audio
-                              controls
-                              preload="metadata"
-                              src={matAudio.streamUrl}
-                              className="w-full h-9"
-                            />
-                          )}
+                        <li key={`${mat.title}-${idx}`} className="py-3.5 first:pt-0 last:pb-0">
+                          <AudioRecordingPlayer title={mat.title} url={mat.url} compact />
                         </li>
                       );
                     }

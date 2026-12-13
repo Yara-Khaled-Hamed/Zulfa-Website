@@ -3,6 +3,8 @@ import { getRedirectResult, onAuthStateChanged, signOut, type User } from 'fireb
 import { auth } from './lib/firebase';
 import {
   checkIsAdmin,
+  getAdminPasswordHash,
+  getPreEnrolledStudent,
   getStudentProfile,
   listCohorts,
   listLecturesForCohort,
@@ -14,9 +16,11 @@ import { Navbar, type ActiveSection } from './components/Navbar';
 import { AuthPortal } from './components/AuthPortal';
 import { StudentDashboard } from './components/StudentDashboard';
 import { AdminConsole } from './components/AdminConsole';
+import { AccountSettingsModal } from './components/AccountSettingsModal';
 import type {
   Cohort,
   Lecture,
+  PreEnrolledStudent,
   Quiz,
   QuizSubmission,
   StudentProfile,
@@ -26,9 +30,14 @@ function ZulfiAcademyApp() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [adminUnlocked, setAdminUnlocked] = useState(false);
+  const [adminPasswordHash, setAdminPasswordHash] = useState<string | null>(null);
+
   const [cohorts, setCohorts] = useState<Cohort[]>([]);
   const [studentProfile, setStudentProfile] = useState<StudentProfile | null>(null);
+  const [preEnrolled, setPreEnrolled] = useState<PreEnrolledStudent | null>(null);
   const [pinUnlocked, setPinUnlocked] = useState(false);
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
 
   const [lectures, setLectures] = useState<Lecture[]>([]);
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
@@ -40,16 +49,30 @@ function ZulfiAcademyApp() {
     async (currentUser: User, adminFlag: boolean) => {
       setDataLoading(true);
       try {
-        const [activeCohorts, profile] = await Promise.all([
+        const [activeCohorts, profile, adminHash] = await Promise.all([
           listCohorts(true),
           getStudentProfile(currentUser.uid),
+          adminFlag ? getAdminPasswordHash(currentUser.uid, currentUser.email) : Promise.resolve(null),
         ]);
         setCohorts(activeCohorts);
         setStudentProfile(profile);
+        setAdminPasswordHash(adminHash);
+
+        let adminSession = false;
+        if (adminFlag) {
+          adminSession =
+            Boolean(adminHash) &&
+            sessionStorage.getItem(`zulfi_admin_unlocked_${currentUser.uid}`) === '1';
+          setAdminUnlocked(adminSession);
+        } else {
+          setAdminUnlocked(false);
+        }
 
         if (profile) {
+          setPreEnrolled(null);
           const pinKey = `zulfi_pin_verified_${currentUser.uid}`;
-          const verifiedSession = sessionStorage.getItem(pinKey) === '1';
+          const verifiedSession =
+            sessionStorage.getItem(pinKey) === '1' && !profile.mustChangePassword;
           setPinUnlocked(verifiedSession);
 
           const [lecList, quizList, subList] = await Promise.all([
@@ -60,9 +83,22 @@ function ZulfiAcademyApp() {
           setLectures(lecList);
           setQuizzes(quizList);
           setSubmissions(subList);
-        } else if (adminFlag) {
-          setPinUnlocked(true);
-          setActiveSection('admin');
+
+          if (adminSession && !verifiedSession) {
+            setActiveSection('admin');
+          }
+        } else {
+          setPinUnlocked(false);
+          setLectures([]);
+          setQuizzes([]);
+          setSubmissions([]);
+          const pre = currentUser.email
+            ? await getPreEnrolledStudent(currentUser.email)
+            : null;
+          setPreEnrolled(pre);
+          if (adminSession) {
+            setActiveSection('admin');
+          }
         }
       } finally {
         setDataLoading(false);
@@ -84,7 +120,10 @@ function ZulfiAcademyApp() {
         await loadWorkspaceData(nextUser, adminFlag);
       } else {
         setIsAdmin(false);
+        setAdminUnlocked(false);
+        setAdminPasswordHash(null);
         setStudentProfile(null);
+        setPreEnrolled(null);
         setPinUnlocked(false);
         setLectures([]);
         setQuizzes([]);
@@ -98,6 +137,11 @@ function ZulfiAcademyApp() {
   const handleAuthAction = async () => {
     if (user) {
       sessionStorage.removeItem(`zulfi_pin_verified_${user.uid}`);
+      sessionStorage.removeItem(`zulfi_admin_unlocked_${user.uid}`);
+      setAdminUnlocked(false);
+      setAdminPasswordHash(null);
+      setPreEnrolled(null);
+      setAccountModalOpen(false);
       await signOut(auth);
       setActiveSection('lectures');
     } else {
@@ -107,18 +151,25 @@ function ZulfiAcademyApp() {
   };
 
   const isVerifiedUser = Boolean(user && user.emailVerified);
+  const studentReady = Boolean(
+    studentProfile && !studentProfile.mustChangePassword && pinUnlocked
+  );
   const canViewPortal =
     isVerifiedUser &&
-    ((Boolean(studentProfile) && pinUnlocked) || (isAdmin && activeSection === 'admin'));
+    (isAdmin
+      ? adminUnlocked && (activeSection === 'admin' || !studentProfile || studentReady)
+      : studentReady);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
       <Navbar
         isAuthenticated={Boolean(user)}
         isAdmin={isAdmin}
-        hasProfile={Boolean(studentProfile && pinUnlocked)}
+        adminUnlocked={adminUnlocked}
+        hasProfile={studentReady}
         activeSection={activeSection}
         onNavigate={(section) => setActiveSection(section)}
+        onOpenAccount={() => setAccountModalOpen(true)}
         onAuthAction={handleAuthAction}
       />
 
@@ -134,6 +185,9 @@ function ZulfiAcademyApp() {
             existingProfile={studentProfile}
             pinUnlocked={pinUnlocked}
             isAdmin={isAdmin}
+            adminUnlocked={adminUnlocked}
+            adminPasswordHash={adminPasswordHash}
+            preEnrolled={preEnrolled}
             onPinUnlocked={() => setPinUnlocked(true)}
             onProfileSaved={async (profile) => {
               setStudentProfile(profile);
@@ -141,9 +195,13 @@ function ZulfiAcademyApp() {
                 await loadWorkspaceData(user, isAdmin);
               }
             }}
-            onOpenAdminBootstrap={() => setActiveSection('admin')}
+            onAdminUnlocked={(newHash) => {
+              if (newHash) setAdminPasswordHash(newHash);
+              setAdminUnlocked(true);
+              setActiveSection('admin');
+            }}
           />
-        ) : activeSection === 'admin' && isAdmin ? (
+        ) : activeSection === 'admin' && isAdmin && adminUnlocked ? (
           <AdminConsole
             onDataChanged={() => {
               if (user) void loadWorkspaceData(user, isAdmin);
@@ -163,6 +221,18 @@ function ZulfiAcademyApp() {
           />
         ) : null}
       </div>
+
+      {accountModalOpen && user && (
+        <AccountSettingsModal
+          user={user}
+          studentProfile={studentProfile}
+          isAdmin={isAdmin}
+          adminUnlocked={adminUnlocked}
+          onProfileUpdated={(updated) => setStudentProfile(updated)}
+          onAdminPasswordUpdated={(newHash) => setAdminPasswordHash(newHash)}
+          onClose={() => setAccountModalOpen(false)}
+        />
+      )}
 
       <footer className="border-t border-slate-200 bg-white mt-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">

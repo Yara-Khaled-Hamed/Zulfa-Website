@@ -16,6 +16,7 @@ import {
 } from 'firebase/firestore';
 import {
   auth,
+  BOOTSTRAPPED_ADMIN_EMAIL,
   db,
   handleFirestoreError,
   OperationType,
@@ -24,9 +25,11 @@ import {
 import {
   FIELD_LIMITS,
   type AdminEmailEntry,
+  type AdminRecord,
   type Cohort,
   type Lecture,
   type LectureMaterial,
+  type PreEnrolledStudent,
   type Quiz,
   type QuizQuestion,
   type QuizSubmission,
@@ -40,7 +43,7 @@ function clampString(val: string, max: number): string {
 
 export async function checkIsAdmin(uid: string, email?: string | null): Promise<boolean> {
   const normalizedEmail = email?.trim().toLowerCase() || '';
-  if (normalizedEmail === 'mustafa.social.try@gmail.com') return true;
+  if (normalizedEmail === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()) return true;
   try {
     if (normalizedEmail) {
       const emailSnap = await getDoc(doc(db, 'adminEmails', normalizedEmail));
@@ -50,6 +53,72 @@ export async function checkIsAdmin(uid: string, email?: string | null): Promise<
     return snap.exists();
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, `adminEmails/${normalizedEmail || uid}`);
+  }
+}
+
+export async function getAdminPasswordHash(uid: string, email?: string | null): Promise<string | null> {
+  const normalizedEmail = email?.trim().toLowerCase() || '';
+  try {
+    if (normalizedEmail) {
+      const emailSnap = await getDoc(doc(db, 'adminEmails', normalizedEmail));
+      if (emailSnap.exists()) {
+        const data = emailSnap.data() as Omit<AdminEmailEntry, 'id'>;
+        if (data.passwordHash) return data.passwordHash;
+      }
+    }
+    const adminSnap = await getDoc(doc(db, 'admins', uid));
+    if (adminSnap.exists()) {
+      const data = adminSnap.data() as Omit<AdminRecord, 'id'>;
+      if (data.passwordHash) return data.passwordHash;
+    }
+    return null;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, `admins/${uid}`);
+  }
+}
+
+export async function saveAdminOwnPassword(input: {
+  uid: string;
+  email: string;
+  name: string;
+  plainPassword: string;
+}): Promise<string> {
+  const normalizedEmail = input.email.trim().toLowerCase();
+  const passwordHash = await sha256Hex(input.plainPassword.trim());
+  const adminRef = doc(db, 'admins', input.uid);
+  try {
+    const existingAdmin = await getDoc(adminRef);
+    if (existingAdmin.exists()) {
+      await updateDoc(adminRef, {
+        email: clampString(normalizedEmail, FIELD_LIMITS.emailMax),
+        name: clampString(input.name || 'مشرف الأكاديمية', FIELD_LIMITS.studentNameMax),
+        passwordHash,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(adminRef, {
+        uid: input.uid,
+        email: clampString(normalizedEmail, FIELD_LIMITS.emailMax),
+        name: clampString(input.name || 'مشرف الأكاديمية', FIELD_LIMITS.studentNameMax),
+        passwordHash,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    if (normalizedEmail !== BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()) {
+      const emailRef = doc(db, 'adminEmails', normalizedEmail);
+      const emailSnap = await getDoc(emailRef);
+      if (emailSnap.exists()) {
+        await updateDoc(emailRef, {
+          passwordHash,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+    return passwordHash;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `admins/${input.uid}`);
   }
 }
 
@@ -64,20 +133,41 @@ export async function listAdminEmails(): Promise<AdminEmailEntry[]> {
   }
 }
 
-export async function addAdminEmail(email: string, note: string): Promise<void> {
+export async function addAdminEmail(
+  email: string,
+  note: string,
+  plainPassword: string
+): Promise<void> {
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error('يجب تسجيل الدخول أولاً.');
   const normalizedEmail = email.trim().toLowerCase();
+  const passwordHash = plainPassword.trim() ? await sha256Hex(plainPassword.trim()) : '';
   const path = `adminEmails/${normalizedEmail}`;
   try {
     await setDoc(doc(db, 'adminEmails', normalizedEmail), {
       email: clampString(normalizedEmail, FIELD_LIMITS.emailMax),
       note: clampString(note, 120),
+      passwordHash,
       addedBy: uid,
       createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateAdminEmailPassword(email: string, plainPassword: string): Promise<void> {
+  const normalizedEmail = email.trim().toLowerCase();
+  const passwordHash = await sha256Hex(plainPassword.trim());
+  const path = `adminEmails/${normalizedEmail}`;
+  try {
+    await updateDoc(doc(db, 'adminEmails', normalizedEmail), {
+      passwordHash,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
@@ -185,6 +275,7 @@ export async function createOrUpdateStudentProfile(input: {
   cohortName: string;
   pinPlain?: string;
   existingPinHash?: string;
+  mustChangePassword?: boolean;
   isUpdate?: boolean;
 }): Promise<StudentProfile> {
   const path = `students/${input.uid}`;
@@ -199,16 +290,18 @@ export async function createOrUpdateStudentProfile(input: {
         cohortId: input.cohortId,
         cohortName: clampString(input.cohortName, FIELD_LIMITS.cohortNameMax),
         pinHash,
+        mustChangePassword: Boolean(input.mustChangePassword),
         updatedAt: serverTimestamp(),
       });
     } else {
       await setDoc(doc(db, 'students', input.uid), {
         uid: input.uid,
         fullName: clampString(input.fullName, FIELD_LIMITS.studentNameMax),
-        email: clampString(input.email, FIELD_LIMITS.emailMax),
+        email: clampString(input.email.toLowerCase(), FIELD_LIMITS.emailMax),
         cohortId: input.cohortId,
         cohortName: clampString(input.cohortName, FIELD_LIMITS.cohortNameMax),
         pinHash,
+        mustChangePassword: Boolean(input.mustChangePassword),
         status: 'active',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -219,6 +312,129 @@ export async function createOrUpdateStudentProfile(input: {
     return fresh;
   } catch (error) {
     handleFirestoreError(error, input.isUpdate ? OperationType.UPDATE : OperationType.CREATE, path);
+  }
+}
+
+export async function updateStudentOwnAccount(input: {
+  uid: string;
+  fullName: string;
+  newPinPlain?: string;
+}): Promise<StudentProfile> {
+  const path = `students/${input.uid}`;
+  try {
+    const payload: Record<string, unknown> = {
+      fullName: clampString(input.fullName, FIELD_LIMITS.studentNameMax),
+      mustChangePassword: false,
+      updatedAt: serverTimestamp(),
+    };
+    if (input.newPinPlain && input.newPinPlain.trim()) {
+      payload.pinHash = await sha256Hex(input.newPinPlain.trim());
+    }
+    await updateDoc(doc(db, 'students', input.uid), payload);
+    const fresh = await getStudentProfile(input.uid);
+    if (!fresh) throw new Error('تعذر تحديث بيانات الطالب.');
+    return fresh;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function getPreEnrolledStudent(email: string): Promise<PreEnrolledStudent | null> {
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail) return null;
+  const path = `preEnrolledStudents/${normalizedEmail}`;
+  try {
+    const snap = await getDoc(doc(db, 'preEnrolledStudents', normalizedEmail));
+    if (!snap.exists()) return null;
+    return { id: snap.id, ...(snap.data() as Omit<PreEnrolledStudent, 'id'>) };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function markPreEnrolledClaimed(email: string): Promise<void> {
+  const normalizedEmail = email.trim().toLowerCase();
+  const path = `preEnrolledStudents/${normalizedEmail}`;
+  try {
+    await updateDoc(doc(db, 'preEnrolledStudents', normalizedEmail), {
+      status: 'claimed',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function listPreEnrolledStudents(): Promise<PreEnrolledStudent[]> {
+  const path = 'preEnrolledStudents';
+  try {
+    const q = query(collection(db, path), limit(500));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<PreEnrolledStudent, 'id'>) }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function deletePreEnrolledStudent(emailId: string): Promise<void> {
+  const path = `preEnrolledStudents/${emailId}`;
+  try {
+    await deleteDoc(doc(db, 'preEnrolledStudents', emailId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function bulkImportPreEnrolledStudents(input: {
+  cohortId: string;
+  cohortName: string;
+  rows: Array<{ fullName: string; email: string }>;
+}): Promise<{ importedCount: number; skippedCount: number }> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('يجب تسجيل الدخول كمشرف أولاً.');
+
+  const emailPattern = /^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/;
+  const defaultPinHash = await sha256Hex('123456');
+
+  const uniqueMap = new Map<string, { fullName: string; email: string }>();
+  let skippedCount = 0;
+
+  for (const row of input.rows) {
+    const cleanEmail = row.email.trim().toLowerCase();
+    const cleanName = clampString(row.fullName, FIELD_LIMITS.studentNameMax);
+    if (!emailPattern.test(cleanEmail) || cleanName.length < 2) {
+      skippedCount += 1;
+      continue;
+    }
+    uniqueMap.set(cleanEmail, { fullName: cleanName, email: cleanEmail });
+  }
+
+  const validRows = Array.from(uniqueMap.values());
+  const chunkSize = 200;
+
+  try {
+    for (let i = 0; i < validRows.length; i += chunkSize) {
+      const slice = validRows.slice(i, i + chunkSize);
+      const batch = writeBatch(db);
+      for (const entry of slice) {
+        batch.set(doc(db, 'preEnrolledStudents', entry.email), {
+          email: entry.email,
+          fullName: entry.fullName,
+          cohortId: input.cohortId,
+          cohortName: clampString(input.cohortName, FIELD_LIMITS.cohortNameMax),
+          defaultPinHash,
+          mustChangePassword: true,
+          status: 'pending',
+          importedBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    }
+    return { importedCount: validRows.length, skippedCount };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'preEnrolledStudents/bulk');
   }
 }
 

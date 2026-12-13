@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import * as XLSX from 'xlsx';
 import {
   BookOpen,
   CalendarClock,
@@ -6,16 +7,21 @@ import {
   ClipboardCheck,
   Database,
   Edit3,
+  FileSpreadsheet,
+  KeyRound,
   Plus,
   ShieldCheck,
   Trash2,
+  Upload,
   Users,
 } from 'lucide-react';
 import { auth, BOOTSTRAPPED_ADMIN_EMAIL } from '../lib/firebase';
 import {
   addAdminEmail,
+  bulkImportPreEnrolledStudents,
   deleteCohort,
   deleteLecture,
+  deletePreEnrolledStudent,
   deleteQuiz,
   listAdminEmails,
   listAllLectures,
@@ -23,16 +29,19 @@ import {
   listAllStudents,
   listAllSubmissions,
   listCohorts,
+  listPreEnrolledStudents,
   removeAdminEmail,
   saveCohort,
   saveLecture,
   saveQuiz,
   seedSampleCurriculum,
+  updateAdminEmailPassword,
   updateStudentStatus,
 } from '../lib/academyService';
 import {
   formatArabicDateShort,
   fromLocalDateTimeInput,
+  normalizeExternalUrl,
   toLocalDateTimeInput,
 } from '../lib/scheduleUtils';
 import {
@@ -42,6 +51,7 @@ import {
   type Lecture,
   type LectureMaterial,
   type MaterialType,
+  type PreEnrolledStudent,
   type Quiz,
   type QuizQuestion,
   type QuizSubmission,
@@ -68,6 +78,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
   const [lectures, setLectures] = useState<Lecture[]>([]);
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [students, setStudents] = useState<StudentProfile[]>([]);
+  const [preEnrolledList, setPreEnrolledList] = useState<PreEnrolledStudent[]>([]);
   const [submissions, setSubmissions] = useState<QuizSubmission[]>([]);
   const [adminEmails, setAdminEmails] = useState<AdminEmailEntry[]>([]);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -75,6 +86,15 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
   // Admin Email Form State
   const [newAdminEmail, setNewAdminEmail] = useState('');
   const [newAdminNote, setNewAdminNote] = useState('');
+  const [newAdminPassword, setNewAdminPassword] = useState('');
+  const [editingAdminEmail, setEditingAdminEmail] = useState<string | null>(null);
+  const [editingAdminPass, setEditingAdminPass] = useState('');
+
+  // Excel Student Import State
+  const [importCohortId, setImportCohortId] = useState('');
+  const [parsedExcelRows, setParsedExcelRows] = useState<Array<{ fullName: string; email: string }>>([]);
+  const [excelInvalidCount, setExcelInvalidCount] = useState(0);
+  const [excelFileName, setExcelFileName] = useState('');
 
   // Cohort Form State
   const [editingCohortId, setEditingCohortId] = useState<string | undefined>();
@@ -128,11 +148,12 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
   const loadAllAdminData = async () => {
     setLoading(true);
     try {
-      const [cList, lList, qList, sList, subList, adminList] = await Promise.all([
+      const [cList, lList, qList, sList, preList, subList, adminList] = await Promise.all([
         listCohorts(false),
         listAllLectures(),
         listAllQuizzes(),
         listAllStudents(),
+        listPreEnrolledStudents(),
         listAllSubmissions(),
         isPrimaryAdmin ? listAdminEmails() : Promise.resolve([]),
       ]);
@@ -140,10 +161,12 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
       setLectures(lList);
       setQuizzes(qList);
       setStudents(sList);
+      setPreEnrolledList(preList);
       setSubmissions(subList);
       setAdminEmails(adminList);
       if (!lecCohortId && cList[0]) setLecCohortId(cList[0].id);
       if (!quizCohortId && cList[0]) setQuizCohortId(cList[0].id);
+      if (!importCohortId && cList[0]) setImportCohortId(cList[0].id);
       if (!quizLectureId && lList[0]) setQuizLectureId(lList[0].id);
     } finally {
       setLoading(false);
@@ -243,10 +266,13 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
         orderIndex: Number(lecOrder) || 1,
         releaseAt: fromLocalDateTimeInput(lecReleaseLocal),
         durationMinutes: Number(lecDuration) || 45,
-        videoUrl: lecVideoUrl,
-        audioUrl: lecAudioUrl,
+        videoUrl: normalizeExternalUrl(lecVideoUrl),
+        audioUrl: normalizeExternalUrl(lecAudioUrl),
         summary: lecSummary,
-        materials: lecMaterials,
+        materials: lecMaterials.map((m) => ({
+          ...m,
+          url: normalizeExternalUrl(m.url),
+        })),
         isPublished: lecPublished,
       });
       setFeedback({ type: 'ok', text: editingLectureId ? 'تم تحديث المحاضرة.' : 'تمت إضافة المحاضرة والماتيريال.' });
@@ -255,6 +281,136 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
       onDataChanged();
     } catch {
       setFeedback({ type: 'err', text: 'تعذر حفظ المحاضرة. تأكد من جميع الحقول.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleExcelFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setExcelFileName(file.name);
+    setFeedback(null);
+    try {
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(buffer, { type: 'array' });
+      const firstSheetName = workbook.SheetNames[0];
+      if (!firstSheetName) {
+        setFeedback({ type: 'err', text: 'ملف الإكسل فارغ.' });
+        return;
+      }
+      const sheet = workbook.Sheets[firstSheetName];
+      const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: '' });
+      if (rows.length === 0) {
+        setFeedback({ type: 'err', text: 'لا توجد بيانات داخل ملف الإكسل.' });
+        return;
+      }
+
+      let nameIdx = -1;
+      let emailIdx = -1;
+      let startRow = 0;
+      const firstRow = (rows[0] || []).map((c) => String(c || '').trim().toLowerCase());
+      firstRow.forEach((cell, idx) => {
+        if (
+          nameIdx === -1 &&
+          (cell.includes('اسم') ||
+            cell.includes('الاسم') ||
+            cell.includes('name') ||
+            cell.includes('student') ||
+            cell.includes('طالب'))
+        ) {
+          nameIdx = idx;
+        }
+        if (
+          emailIdx === -1 &&
+          (cell.includes('ايميل') ||
+            cell.includes('إيميل') ||
+            cell.includes('بريد') ||
+            cell.includes('email') ||
+            cell.includes('mail') ||
+            cell.includes('gmail'))
+        ) {
+          emailIdx = idx;
+        }
+      });
+      if (nameIdx !== -1 || emailIdx !== -1) {
+        startRow = 1;
+      }
+
+      const emailRegex = /^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/i;
+      const valid: Array<{ fullName: string; email: string }> = [];
+      let invalid = 0;
+
+      for (let r = startRow; r < rows.length; r++) {
+        const row = rows[r] || [];
+        const cells = row.map((c) => String(c || '').trim());
+        if (cells.every((c) => !c)) continue;
+
+        let detectedEmail = emailIdx !== -1 ? cells[emailIdx] || '' : '';
+        if (!detectedEmail || !emailRegex.test(detectedEmail)) {
+          detectedEmail = cells.find((c) => emailRegex.test(c)) || '';
+        }
+
+        let detectedName = nameIdx !== -1 ? cells[nameIdx] || '' : '';
+        if (!detectedName || emailRegex.test(detectedName)) {
+          detectedName =
+            cells.find((c) => c && c !== detectedEmail && !emailRegex.test(c)) || '';
+        }
+
+        if (emailRegex.test(detectedEmail) && detectedName.length >= 2) {
+          valid.push({ fullName: detectedName, email: detectedEmail.toLowerCase() });
+        } else {
+          invalid += 1;
+        }
+      }
+
+      setParsedExcelRows(valid);
+      setExcelInvalidCount(invalid);
+      if (valid.length === 0) {
+        setFeedback({
+          type: 'err',
+          text: 'لم يتم العثور على صفوف صالحة تحتوي على الاسم والبريد الإلكتروني داخل الملف.',
+        });
+      }
+    } catch {
+      setFeedback({
+        type: 'err',
+        text: 'تعذر قراءة الملف. تأكد من رفع ملف بصيغة .xlsx أو .xls أو .csv.',
+      });
+    }
+  };
+
+  const handleConfirmExcelImport = async () => {
+    const targetCohort = cohorts.find((c) => c.id === (importCohortId || cohorts[0]?.id));
+    if (!targetCohort) {
+      setFeedback({ type: 'err', text: 'يرجى إنشاء واختيار الدفعة المستهدفة أولاً.' });
+      return;
+    }
+    if (parsedExcelRows.length === 0) {
+      setFeedback({ type: 'err', text: 'ارفع ملف إكسل يحتوي على أسماء وبريد الطلبة أولاً.' });
+      return;
+    }
+
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await bulkImportPreEnrolledStudents({
+        cohortId: targetCohort.id,
+        cohortName: targetCohort.name,
+        rows: parsedExcelRows,
+      });
+      setFeedback({
+        type: 'ok',
+        text: `تم تسجيل ${res.importedCount} طالب في "${targetCohort.name}" بكلمة المرور الافتراضية (123456).${
+          res.skippedCount > 0 ? ` تم تجاوز ${res.skippedCount} صف غير مكتمل.` : ''
+        }`,
+      });
+      setParsedExcelRows([]);
+      setExcelInvalidCount(0);
+      setExcelFileName('');
+      await loadAllAdminData();
+    } catch {
+      setFeedback({ type: 'err', text: 'تعذر استيراد بيانات الطلبة إلى قاعدة البيانات.' });
     } finally {
       setBusy(false);
     }
@@ -713,13 +869,15 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="block text-xs font-medium text-slate-700">رابط الفيديو المسجل (اختياري)</label>
+                    <label className="block text-xs font-medium text-slate-700">
+                      رابط الفيديو المسجل — يوتيوب / تليجرام / درايف (اختياري)
+                    </label>
                     <input
-                      type="url"
+                      type="text"
                       dir="ltr"
                       value={lecVideoUrl}
                       onChange={(e) => setLecVideoUrl(e.target.value)}
-                      placeholder="https://youtube.com/watch?v=..."
+                      placeholder="https://youtube.com/... أو https://t.me/channel/123"
                       className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                     />
                   </div>
@@ -727,14 +885,14 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
 
                 <div className="space-y-1">
                   <label className="block text-xs font-medium text-slate-700">
-                    رابط التسجيل الصوتي للمحاضرة (MP3 / Google Drive — للتشغيل والتحميل)
+                    رابط التسجيل الصوتي للمحاضرة (MP3 / تليجرام t.me / Google Drive — يظهر كمشغّل صوتي)
                   </label>
                   <input
-                    type="url"
+                    type="text"
                     dir="ltr"
                     value={lecAudioUrl}
                     onChange={(e) => setLecAudioUrl(e.target.value)}
-                    placeholder="https://.../lecture.mp3"
+                    placeholder="https://t.me/channel/124 أو https://.../lecture.mp3"
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                 </div>
@@ -798,7 +956,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                         <option value="notes">ملاحظات</option>
                       </select>
                       <input
-                        type="url"
+                        type="text"
                         dir="ltr"
                         value={mat.url}
                         onChange={(e) =>
@@ -806,7 +964,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                             prev.map((m, i) => (i === idx ? { ...m, url: e.target.value } : m))
                           )
                         }
-                        placeholder="https://..."
+                        placeholder="https://t.me/... أو رابط PDF"
                         className="col-span-4 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs"
                       />
                       <button
@@ -1225,6 +1383,177 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
           {/* TAB 4: STUDENTS & SUBMISSIONS */}
           {tab === 'students' && (
             <div className="space-y-8">
+              {/* Bulk Excel Import Card */}
+              <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+                  <div className="flex items-start gap-3">
+                    <FileSpreadsheet className="w-5 h-5 text-[#064E3B] shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <h2 className="text-lg font-bold text-slate-900">
+                        استيراد أسماء وبريد الطلبة من شيت إكسل (Excel / CSV)
+                      </h2>
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        ارفع ملفاً يحتوي على عمود <span className="font-semibold text-slate-800">الاسم</span> وعمود{' '}
+                        <span className="font-semibold text-slate-800">البريد الإلكتروني</span>. يُربط كل طالب بالدفعة المختارة وتُعيَّن له كلمة المرور الافتراضية{' '}
+                        <span className="font-mono font-semibold text-slate-900" dir="ltr">123456</span>{' '}
+                        ويُجبر على تغييرها عند أول دخول.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+                  <div className="md:col-span-5 space-y-1">
+                    <label className="block text-xs font-medium text-slate-700">الدفعة المستهدفة</label>
+                    <select
+                      value={importCohortId || cohorts[0]?.id || ''}
+                      onChange={(e) => setImportCohortId(e.target.value)}
+                      className="w-full px-3.5 py-2 border border-slate-300 rounded-lg bg-white text-sm"
+                    >
+                      {cohorts.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} ({c.termLabel})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="md:col-span-7 space-y-1">
+                    <label className="block text-xs font-medium text-slate-700">
+                      ملف الطلبة (.xlsx / .xls / .csv)
+                    </label>
+                    <label className="flex items-center justify-between gap-3 px-4 py-2 border border-dashed border-slate-300 rounded-lg bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs text-slate-700">
+                      <span className="inline-flex items-center gap-2 truncate">
+                        <Upload className="w-4 h-4 text-[#064E3B] shrink-0" />
+                        <span className="truncate">
+                          {excelFileName || 'اضغط لاختيار ملف الإكسل من جهازك'}
+                        </span>
+                      </span>
+                      <span className="text-[#064E3B] font-medium shrink-0">استعراض</span>
+                      <input
+                        type="file"
+                        accept=".xlsx,.xls,.csv"
+                        onChange={handleExcelFileChange}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                {parsedExcelRows.length > 0 && (
+                  <div className="border border-slate-200 rounded-lg overflow-hidden space-y-3 bg-slate-50/60 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <p className="text-xs font-medium text-slate-800">
+                        تمت قراءة <span className="font-bold text-[#064E3B] tabular-nums">{parsedExcelRows.length}</span> طالب صالح للتسجيل
+                        {excelInvalidCount > 0 && (
+                          <span className="text-amber-700 mr-2">
+                            (وتجاوز {excelInvalidCount} صف غير مكتمل)
+                          </span>
+                        )}
+                      </p>
+                      <button
+                        type="button"
+                        disabled={busy || cohorts.length === 0}
+                        onClick={handleConfirmExcelImport}
+                        className="px-4 py-2 bg-[#064E3B] text-white text-xs font-medium rounded-lg hover:bg-[#053e2f] disabled:opacity-60 cursor-pointer"
+                      >
+                        {busy
+                          ? 'جارٍ تسجيل الطلبة...'
+                          : `اعتماد وتسجيل ${parsedExcelRows.length} طالب بالباسورد (123456)`}
+                      </button>
+                    </div>
+
+                    <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
+                      <table className="w-full text-right text-xs">
+                        <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                          <tr>
+                            <th className="py-2 px-3 font-semibold">#</th>
+                            <th className="py-2 px-3 font-semibold">اسم الطالب</th>
+                            <th className="py-2 px-3 font-semibold">البريد الإلكتروني</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200">
+                          {parsedExcelRows.slice(0, 8).map((row, idx) => (
+                            <tr key={`${row.email}-${idx}`}>
+                              <td className="py-2 px-3 text-slate-500 tabular-nums">{idx + 1}</td>
+                              <td className="py-2 px-3 font-medium text-slate-900">{row.fullName}</td>
+                              <td className="py-2 px-3 font-mono text-slate-600" dir="ltr">
+                                {row.email}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      {parsedExcelRows.length > 8 && (
+                        <p className="px-3 py-2 text-[11px] text-slate-500 border-t border-slate-100">
+                          ... و {parsedExcelRows.length - 8} طالب آخر سيتم تسجيلهم في نفس الدفعة.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Pre-enrolled Excel Students Table */}
+              {preEnrolledList.length > 0 && (
+                <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+                  <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                    <h2 className="text-lg font-bold text-slate-900">
+                      قائمة الطلبة المرفوعة من الإكسل (كلمة المرور الافتراضية: 123456)
+                    </h2>
+                    <span className="text-xs text-slate-500 tabular-nums">{preEnrolledList.length} سجل</span>
+                  </div>
+                  <table className="w-full text-right text-sm">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-xs text-slate-600">
+                      <tr>
+                        <th className="py-3 px-5 font-semibold">الاسم</th>
+                        <th className="py-3 px-5 font-semibold">البريد الإلكتروني</th>
+                        <th className="py-3 px-5 font-semibold">الدفعة</th>
+                        <th className="py-3 px-5 font-semibold">الحالة</th>
+                        <th className="py-3 px-5 font-semibold">حذف</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {preEnrolledList.map((entry) => (
+                        <tr key={entry.id}>
+                          <td className="py-3 px-5 font-medium text-slate-900">{entry.fullName}</td>
+                          <td className="py-3 px-5 font-mono text-xs text-slate-600" dir="ltr">
+                            {entry.email}
+                          </td>
+                          <td className="py-3 px-5 text-slate-700">{entry.cohortName}</td>
+                          <td className="py-3 px-5 text-xs">
+                            <span
+                              className={
+                                entry.status === 'claimed'
+                                  ? 'text-[#064E3B] font-medium'
+                                  : 'text-amber-700 font-medium'
+                              }
+                            >
+                              {entry.status === 'claimed'
+                                ? 'تم التفعيل وتغيير كلمة المرور'
+                                : 'في انتظار أول دخول (باسورد 123456)'}
+                            </span>
+                          </td>
+                          <td className="py-3 px-5">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await deletePreEnrolledStudent(entry.id);
+                                await loadAllAdminData();
+                              }}
+                              className="p-1.5 border border-slate-200 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
+                              title="حذف السجل"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
               <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
                 <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
                   <h2 className="text-lg font-bold text-slate-900">الطلبة المسجلون</h2>
@@ -1339,16 +1668,27 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                   e.preventDefault();
                   const emailVal = newAdminEmail.trim().toLowerCase();
                   if (!emailVal || !emailVal.includes('@')) return;
+                  if (newAdminPassword.trim().length < 4) {
+                    setFeedback({
+                      type: 'err',
+                      text: 'يرجى تحديد كلمة مرور خاصة بهذا المشرف لا تقل عن ٤ خانات.',
+                    });
+                    return;
+                  }
                   setBusy(true);
                   setFeedback(null);
                   try {
-                    await addAdminEmail(emailVal, newAdminNote);
+                    await addAdminEmail(emailVal, newAdminNote, newAdminPassword);
                     setNewAdminEmail('');
                     setNewAdminNote('');
-                    setFeedback({ type: 'ok', text: `تم السماح للبريد ${emailVal} بالدخول كمشرف.` });
+                    setNewAdminPassword('');
+                    setFeedback({
+                      type: 'ok',
+                      text: `تم السماح للبريد ${emailVal} بالدخول كمشرف وتعيين كلمة المرور الخاصة به.`,
+                    });
                     await loadAllAdminData();
                   } catch {
-                    setFeedback({ type: 'err', text: 'تعذر إضافة البريد. تأكد من صحة صيغة البريد الإلكتروني.' });
+                    setFeedback({ type: 'err', text: 'تعذر إضافة البريد. تأكد من صحة البيانات.' });
                   } finally {
                     setBusy(false);
                   }
@@ -1357,7 +1697,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
               >
                 <h2 className="text-xl font-bold text-slate-900">إضافة مشرف جديد بالبريد</h2>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  فقط المشرف الأساسي والبريد المضاف في هذه القائمة يُسمح لهم بالدخول إلى لوحة إدارة الأكاديمية.
+                  فقط المشرف الأساسي والبريد المضاف في هذه القائمة يُسمح لهم بالدخول إلى لوحة الإدارة بعد إدخال كلمة المرور المحددة لكل بريد.
                 </p>
 
                 <div className="space-y-1">
@@ -1368,6 +1708,20 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     value={newAdminEmail}
                     onChange={(e) => setNewAdminEmail(e.target.value)}
                     placeholder="supervisor@gmail.com"
+                    className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm"
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-slate-700">
+                    كلمة المرور الخاصة بهذا البريد الإداري (٤ خانات فأكثر)
+                  </label>
+                  <input
+                    type="password"
+                    value={newAdminPassword}
+                    onChange={(e) => setNewAdminPassword(e.target.value)}
+                    placeholder="كلمة مرور فتح تبويب الإدارة"
                     className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm"
                     required
                   />
@@ -1401,7 +1755,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                       {BOOTSTRAPPED_ADMIN_EMAIL}
                     </p>
                   </div>
-                  <span className="text-xs text-slate-500">صلاحية كاملة</span>
+                  <span className="text-xs text-slate-500">صلاحية كاملة · من زر حسابي لتغيير كلمة المرور</span>
                 </div>
 
                 {adminEmails.length === 0 ? (
@@ -1410,24 +1764,92 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                   </p>
                 ) : (
                   adminEmails.map((entry) => (
-                    <div key={entry.id} className="p-5 flex items-center justify-between gap-4">
-                      <div className="space-y-0.5">
-                        <p className="text-sm font-mono text-slate-900" dir="ltr">
-                          {entry.email}
-                        </p>
-                        {entry.note && <p className="text-xs text-slate-500">{entry.note}</p>}
+                    <div key={entry.id} className="p-5 space-y-3">
+                      <div className="flex items-center justify-between gap-4">
+                        <div className="space-y-0.5">
+                          <p className="text-sm font-mono text-slate-900" dir="ltr">
+                            {entry.email}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                            {entry.note && <span>{entry.note}</span>}
+                            {entry.note && <span aria-hidden="true">·</span>}
+                            <span className={entry.passwordHash ? 'text-[#064E3B]' : 'text-amber-700'}>
+                              {entry.passwordHash ? 'كلمة مرور معيّنة' : 'بدون كلمة مرور (سيُنشئها عند الدخول)'}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingAdminEmail(
+                                editingAdminEmail === entry.email ? null : entry.email
+                              );
+                              setEditingAdminPass('');
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                            title="تعيين أو تغيير كلمة المرور"
+                          >
+                            <KeyRound className="w-3.5 h-3.5" />
+                            <span>كلمة المرور</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await removeAdminEmail(entry.email);
+                              await loadAllAdminData();
+                            }}
+                            className="p-2 border border-slate-200 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
+                            title="إزالة الصلاحية"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await removeAdminEmail(entry.email);
-                          await loadAllAdminData();
-                        }}
-                        className="p-2 border border-slate-200 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
-                        title="إزالة الصلاحية"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+
+                      {editingAdminEmail === entry.email && (
+                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                          <input
+                            type="password"
+                            value={editingAdminPass}
+                            onChange={(e) => setEditingAdminPass(e.target.value)}
+                            placeholder="كلمة مرور جديدة (٤ خانات فأكثر)"
+                            className="flex-1 min-w-[200px] px-3 py-1.5 border border-slate-300 rounded-lg text-xs"
+                          />
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={async () => {
+                              if (editingAdminPass.trim().length < 4) {
+                                setFeedback({
+                                  type: 'err',
+                                  text: 'يجب أن تتكون كلمة مرور المشرف من ٤ خانات على الأقل.',
+                                });
+                                return;
+                              }
+                              setBusy(true);
+                              try {
+                                await updateAdminEmailPassword(entry.email, editingAdminPass);
+                                setEditingAdminEmail(null);
+                                setEditingAdminPass('');
+                                setFeedback({
+                                  type: 'ok',
+                                  text: `تم تحديث كلمة مرور المشرف ${entry.email}.`,
+                                });
+                                await loadAllAdminData();
+                              } catch {
+                                setFeedback({ type: 'err', text: 'تعذر تحديث كلمة مرور المشرف.' });
+                              } finally {
+                                setBusy(false);
+                              }
+                            }}
+                            className="px-3.5 py-1.5 bg-[#064E3B] text-white text-xs font-medium rounded-lg hover:bg-[#053e2f] cursor-pointer"
+                          >
+                            حفظ
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ))
                 )}

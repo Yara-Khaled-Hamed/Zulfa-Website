@@ -65,7 +65,7 @@ setPersistence(auth, browserLocalPersistence).catch(() => {
   // Fallback safely if storage persistence is restricted in iframe context
 });
 
-export const BOOTSTRAPPED_ADMIN_EMAIL = 'mustafa.social.try@gmail.com';
+export const BOOTSTRAPPED_ADMIN_EMAIL = 'yarakhaledweschool@gmail.com';
 
 export enum OperationType {
   CREATE = 'create',

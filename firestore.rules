@@ -38,7 +38,7 @@ service cloud.firestore {
     }
 
     function isBootstrappedAdmin() {
-      return isVerified() && request.auth.token.email.lower() == 'mustafa.social.try@gmail.com';
+      return isVerified() && request.auth.token.email.lower() == 'yarakhaledweschool@gmail.com';
     }
 
     function isAdmin() {
@@ -62,11 +62,13 @@ service cloud.firestore {
     // --- Validation Blueprints ---
     function isValidAdmin(data) {
       return data.keys().hasAll(['uid', 'email', 'name', 'createdAt'])
-        && data.keys().hasOnly(['uid', 'email', 'name', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'name', 'passwordHash', 'createdAt', 'updatedAt'])
         && isValidId(data.uid)
         && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
         && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
-        && data.createdAt is timestamp;
+        && (!('passwordHash' in data) || (data.passwordHash is string && data.passwordHash.size() <= 128))
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
     function isValidCohort(data) {
@@ -85,25 +87,43 @@ service cloud.firestore {
 
     function isValidStudent(data) {
       return data.keys().hasAll(['uid', 'fullName', 'email', 'cohortId', 'cohortName', 'pinHash', 'status', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'fullName', 'email', 'cohortId', 'cohortName', 'pinHash', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'fullName', 'email', 'cohortId', 'cohortName', 'pinHash', 'mustChangePassword', 'status', 'createdAt', 'updatedAt'])
         && isValidId(data.uid)
         && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100
         && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
         && isValidId(data.cohortId)
         && data.cohortName is string && data.cohortName.size() >= 2 && data.cohortName.size() <= 120
         && data.pinHash is string && data.pinHash.size() >= 64 && data.pinHash.size() <= 128
+        && (!('mustChangePassword' in data) || data.mustChangePassword is bool)
         && data.status in ['active', 'suspended']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPreEnrolled(data) {
+      return data.keys().hasAll(['email', 'fullName', 'cohortId', 'cohortName', 'defaultPinHash', 'mustChangePassword', 'status', 'importedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'fullName', 'cohortId', 'cohortName', 'defaultPinHash', 'mustChangePassword', 'status', 'importedBy', 'createdAt', 'updatedAt'])
+        && isValidEmailId(data.email)
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100
+        && isValidId(data.cohortId)
+        && data.cohortName is string && data.cohortName.size() >= 2 && data.cohortName.size() <= 120
+        && data.defaultPinHash is string && data.defaultPinHash.size() >= 64 && data.defaultPinHash.size() <= 128
+        && data.mustChangePassword is bool
+        && data.status in ['pending', 'claimed']
+        && isValidId(data.importedBy)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
     function isValidAdminEmail(data) {
       return data.keys().hasAll(['email', 'note', 'addedBy', 'createdAt'])
-        && data.keys().hasOnly(['email', 'note', 'addedBy', 'createdAt'])
+        && data.keys().hasOnly(['email', 'note', 'passwordHash', 'addedBy', 'createdAt', 'updatedAt'])
         && isValidEmailId(data.email)
         && data.note is string && data.note.size() <= 120
+        && (!('passwordHash' in data) || (data.passwordHash is string && data.passwordHash.size() <= 128))
         && isValidId(data.addedBy)
-        && data.createdAt is timestamp;
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
     function isValidLecture(data) {
@@ -216,7 +236,7 @@ service cloud.firestore {
         && isValidAdmin(incoming())
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
-        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'name']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'name', 'passwordHash', 'updatedAt']);
       allow delete: if isValidId(adminId) && isBootstrappedAdmin();
     }
 
@@ -229,7 +249,17 @@ service cloud.firestore {
         && incoming().email == adminEmail
         && incoming().addedBy == request.auth.uid
         && incoming().createdAt == request.time;
-      allow update: if false;
+      allow update: if isValidEmailId(adminEmail)
+        && isVerified()
+        && isValidAdminEmail(incoming())
+        && incoming().email == existing().email
+        && incoming().addedBy == existing().addedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isBootstrappedAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['note', 'passwordHash', 'updatedAt']))
+          || (request.auth.token.email.lower() == adminEmail && incoming().diff(existing()).affectedKeys().hasOnly(['passwordHash', 'updatedAt']))
+        );
       allow delete: if isValidEmailId(adminEmail) && isBootstrappedAdmin();
     }
 
@@ -259,7 +289,7 @@ service cloud.firestore {
         && isOwner(studentId)
         && isValidStudent(incoming())
         && incoming().uid == request.auth.uid
-        && incoming().email == request.auth.token.email
+        && incoming().email.lower() == request.auth.token.email.lower()
         && incoming().status == 'active'
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
@@ -273,15 +303,45 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && exists(/databases/$(database)/documents/cohorts/$(incoming().cohortId))
         && (
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'cohortId', 'cohortName', 'pinHash', 'status', 'updatedAt']))
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'cohortId', 'cohortName', 'pinHash', 'mustChangePassword', 'status', 'updatedAt']))
           || (
             isOwner(studentId)
             && existing().status == 'active'
             && incoming().status == existing().status
-            && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'cohortId', 'cohortName', 'pinHash', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'cohortId', 'cohortName', 'pinHash', 'mustChangePassword', 'updatedAt'])
           )
         );
       allow delete: if isValidId(studentId) && isAdmin();
+    }
+
+    match /preEnrolledStudents/{emailId} {
+      allow get: if isValidEmailId(emailId) && isVerified() && (request.auth.token.email.lower() == emailId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidEmailId(emailId)
+        && isAdmin()
+        && isValidPreEnrolled(incoming())
+        && incoming().email == emailId
+        && incoming().importedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/cohorts/$(incoming().cohortId));
+      allow update: if isValidEmailId(emailId)
+        && isVerified()
+        && isValidPreEnrolled(incoming())
+        && incoming().email == existing().email
+        && incoming().importedBy == existing().importedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/cohorts/$(incoming().cohortId))
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'cohortId', 'cohortName', 'defaultPinHash', 'mustChangePassword', 'status', 'updatedAt']))
+          || (
+            request.auth.token.email.lower() == emailId
+            && incoming().status == 'claimed'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidEmailId(emailId) && isAdmin();
     }
 
     match /lectures/{lectureId} {
@@ -369,7 +429,7 @@ service cloud.firestore {
         && isActiveStudent()
         && isValidSubmission(incoming())
         && incoming().studentId == request.auth.uid
-        && incoming().studentEmail == request.auth.token.email
+        && incoming().studentEmail.lower() == request.auth.token.email.lower()
         && incoming().cohortId == studentData().cohortId
         && incoming().submittedAt == request.time
         && exists(/databases/$(database)/documents/quizzes/$(incoming().quizId))

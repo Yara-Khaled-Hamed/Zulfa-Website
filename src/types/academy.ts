@@ -9,12 +9,24 @@ export const SUBJECT_OPTIONS = [
 
 export type SubjectName = (typeof SUBJECT_OPTIONS)[number];
 
+export interface AdminRecord {
+  id: string;
+  uid: string;
+  email: string;
+  name: string;
+  passwordHash?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
 export interface AdminEmailEntry {
   id: string;
   email: string;
   note: string;
+  passwordHash?: string;
   addedBy: string;
   createdAt?: Timestamp;
+  updatedAt?: Timestamp;
 }
 
 export type MaterialType = 'pdf' | 'slides' | 'audio' | 'notes';
@@ -46,7 +58,22 @@ export interface StudentProfile {
   cohortId: string;
   cohortName: string;
   pinHash: string;
+  mustChangePassword?: boolean;
   status: 'active' | 'suspended';
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface PreEnrolledStudent {
+  id: string;
+  email: string;
+  fullName: string;
+  cohortId: string;
+  cohortName: string;
+  defaultPinHash: string;
+  mustChangePassword: boolean;
+  status: 'pending' | 'claimed';
+  importedBy: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }

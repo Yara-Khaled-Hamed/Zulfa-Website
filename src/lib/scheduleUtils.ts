@@ -78,12 +78,88 @@ export function formatRemainingTime(targetMs: number, nowMs: number): string {
   return `${minutes} دقيقة`;
 }
 
-export function getEmbedVideoInfo(rawUrl: string): { kind: 'iframe' | 'video' | 'link'; src: string } {
+export function normalizeExternalUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim();
-  if (!trimmed) return { kind: 'link', src: '' };
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^(t\.me|telegram\.me|youtube\.com|youtu\.be|drive\.google\.com|docs\.google\.com)/i.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+  return trimmed;
+}
+
+export function parseTelegramUrl(rawUrl: string): {
+  isTelegram: boolean;
+  canEmbed: boolean;
+  embedUrl: string;
+  openUrl: string;
+} {
+  const normalized = normalizeExternalUrl(rawUrl);
+  if (!normalized) {
+    return { isTelegram: false, canEmbed: false, embedUrl: '', openUrl: '' };
+  }
+  try {
+    const parsed = new URL(normalized);
+    const host = parsed.hostname.toLowerCase();
+    if (host !== 't.me' && host !== 'www.t.me' && host !== 'telegram.me' && host !== 'www.telegram.me') {
+      return { isTelegram: false, canEmbed: false, embedUrl: '', openUrl: normalized };
+    }
+
+    const parts = parsed.pathname.split('/').filter(Boolean);
+    // Public post: t.me/<channel>/<msgId> or t.me/s/<channel>/<msgId>
+    if (parts[0] === 's' && parts.length >= 3 && /^\d+$/.test(parts[2])) {
+      const cleanOpen = `https://t.me/${parts[1]}/${parts[2]}`;
+      return {
+        isTelegram: true,
+        canEmbed: true,
+        embedUrl: `${cleanOpen}?embed=1`,
+        openUrl: cleanOpen,
+      };
+    }
+    if (
+      parts.length >= 2 &&
+      parts[0] !== 'c' &&
+      parts[0] !== 'joinchat' &&
+      !parts[0].startsWith('+') &&
+      /^\d+$/.test(parts[1])
+    ) {
+      const cleanOpen = `https://t.me/${parts[0]}/${parts[1]}`;
+      return {
+        isTelegram: true,
+        canEmbed: true,
+        embedUrl: `${cleanOpen}?embed=1`,
+        openUrl: cleanOpen,
+      };
+    }
+
+    return {
+      isTelegram: true,
+      canEmbed: false,
+      embedUrl: '',
+      openUrl: normalized,
+    };
+  } catch {
+    return { isTelegram: false, canEmbed: false, embedUrl: '', openUrl: normalized };
+  }
+}
+
+export function getEmbedVideoInfo(rawUrl: string): {
+  kind: 'iframe' | 'video' | 'telegram-embed' | 'telegram-link' | 'link';
+  src: string;
+  openUrl: string;
+} {
+  const normalized = normalizeExternalUrl(rawUrl);
+  if (!normalized) return { kind: 'link', src: '', openUrl: '' };
+
+  const tg = parseTelegramUrl(normalized);
+  if (tg.isTelegram) {
+    return tg.canEmbed
+      ? { kind: 'telegram-embed', src: tg.embedUrl, openUrl: tg.openUrl }
+      : { kind: 'telegram-link', src: tg.openUrl, openUrl: tg.openUrl };
+  }
 
   try {
-    const parsed = new URL(trimmed);
+    const parsed = new URL(normalized);
     const host = parsed.hostname.toLowerCase();
     if (host.includes('youtube.com') || host.includes('youtu.be')) {
       let videoId = '';
@@ -95,21 +171,21 @@ export function getEmbedVideoInfo(rawUrl: string): { kind: 'iframe' | 'video' | 
         videoId = parsed.searchParams.get('v') || '';
       }
       if (videoId) {
-        return { kind: 'iframe', src: `https://www.youtube.com/embed/${videoId}` };
+        return { kind: 'iframe', src: `https://www.youtube.com/embed/${videoId}`, openUrl: normalized };
       }
     }
     if (host.includes('vimeo.com')) {
       const id = parsed.pathname.split('/').filter(Boolean).pop();
       if (id) {
-        return { kind: 'iframe', src: `https://player.vimeo.com/video/${id}` };
+        return { kind: 'iframe', src: `https://player.vimeo.com/video/${id}`, openUrl: normalized };
       }
     }
     if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(parsed.pathname)) {
-      return { kind: 'video', src: trimmed };
+      return { kind: 'video', src: normalized, openUrl: normalized };
     }
-    return { kind: 'link', src: trimmed };
+    return { kind: 'link', src: normalized, openUrl: normalized };
   } catch {
-    return { kind: 'link', src: trimmed };
+    return { kind: 'link', src: normalized, openUrl: normalized };
   }
 }
 
@@ -128,7 +204,7 @@ export function getMaterialTypeLabel(type: string): string {
 
 function extractGoogleDriveFileId(rawUrl: string): string | null {
   try {
-    const parsed = new URL(rawUrl.trim());
+    const parsed = new URL(normalizeExternalUrl(rawUrl));
     if (!parsed.hostname.includes('drive.google.com')) return null;
     const match = parsed.pathname.match(/\/file\/d\/([^/]+)/);
     if (match?.[1]) return match[1];
@@ -138,25 +214,48 @@ function extractGoogleDriveFileId(rawUrl: string): string | null {
   }
 }
 
-export function getAudioUrlInfo(rawUrl: string): {
+export interface AudioUrlInfo {
+  kind: 'audio' | 'drive' | 'telegram-embed' | 'telegram-link';
   streamUrl: string;
   downloadUrl: string;
+  embedUrl: string;
   isDriveIframe: boolean;
   drivePreviewUrl: string;
-} {
-  const trimmed = rawUrl.trim();
-  const driveId = extractGoogleDriveFileId(trimmed);
+}
+
+export function getAudioUrlInfo(rawUrl: string): AudioUrlInfo {
+  const normalized = normalizeExternalUrl(rawUrl);
+  const driveId = extractGoogleDriveFileId(normalized);
   if (driveId) {
+    const preview = `https://drive.google.com/file/d/${driveId}/preview`;
+    const download = `https://drive.google.com/uc?export=download&id=${driveId}`;
     return {
-      streamUrl: `https://drive.google.com/uc?export=download&id=${driveId}`,
-      downloadUrl: `https://drive.google.com/uc?export=download&id=${driveId}`,
+      kind: 'drive',
+      streamUrl: download,
+      downloadUrl: download,
+      embedUrl: preview,
       isDriveIframe: true,
-      drivePreviewUrl: `https://drive.google.com/file/d/${driveId}/preview`,
+      drivePreviewUrl: preview,
     };
   }
+
+  const tg = parseTelegramUrl(normalized);
+  if (tg.isTelegram) {
+    return {
+      kind: tg.canEmbed ? 'telegram-embed' : 'telegram-link',
+      streamUrl: '',
+      downloadUrl: tg.openUrl,
+      embedUrl: tg.embedUrl,
+      isDriveIframe: false,
+      drivePreviewUrl: '',
+    };
+  }
+
   return {
-    streamUrl: trimmed,
-    downloadUrl: trimmed,
+    kind: 'audio',
+    streamUrl: normalized,
+    downloadUrl: normalized,
+    embedUrl: '',
     isDriveIframe: false,
     drivePreviewUrl: '',
   };
@@ -166,27 +265,41 @@ export function getPdfUrlInfo(rawUrl: string): {
   embedUrl: string;
   downloadUrl: string;
   originalUrl: string;
+  isTelegramPrivate: boolean;
 } {
-  const trimmed = rawUrl.trim();
-  const driveId = extractGoogleDriveFileId(trimmed);
+  const normalized = normalizeExternalUrl(rawUrl);
+  const driveId = extractGoogleDriveFileId(normalized);
   if (driveId) {
     return {
       embedUrl: `https://drive.google.com/file/d/${driveId}/preview`,
       downloadUrl: `https://drive.google.com/uc?export=download&id=${driveId}`,
-      originalUrl: trimmed,
+      originalUrl: normalized,
+      isTelegramPrivate: false,
     };
   }
-  if (/\.pdf(\?.*)?$/i.test(trimmed)) {
+
+  const tg = parseTelegramUrl(normalized);
+  if (tg.isTelegram) {
     return {
-      embedUrl: `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(trimmed)}`,
-      downloadUrl: trimmed,
-      originalUrl: trimmed,
+      embedUrl: tg.canEmbed ? tg.embedUrl : '',
+      downloadUrl: tg.openUrl,
+      originalUrl: tg.openUrl,
+      isTelegramPrivate: !tg.canEmbed,
+    };
+  }
+
+  if (/\.pdf(\?.*)?$/i.test(normalized)) {
+    return {
+      embedUrl: `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(normalized)}`,
+      downloadUrl: normalized,
+      originalUrl: normalized,
+      isTelegramPrivate: false,
     };
   }
   return {
-    embedUrl: trimmed,
-    downloadUrl: trimmed,
-    originalUrl: trimmed,
+    embedUrl: normalized,
+    downloadUrl: normalized,
+    originalUrl: normalized,
+    isTelegramPrivate: false,
   };
 }
-

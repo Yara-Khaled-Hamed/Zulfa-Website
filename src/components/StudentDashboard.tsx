@@ -15,12 +15,12 @@ import {
 import {
   formatArabicDateShort,
   formatRemainingTime,
-  getAudioUrlInfo,
   getLectureAvailability,
   getMaterialTypeLabel,
   getPdfUrlInfo,
   getQuizWindowState,
 } from '../lib/scheduleUtils';
+import { AudioRecordingPlayer } from './AudioRecordingPlayer';
 import { LectureViewer } from './LectureViewer';
 import { PdfViewerModal } from './PdfViewerModal';
 import { QuizRunner } from './QuizRunner';
@@ -450,7 +450,7 @@ export function StudentDashboard({
           ) : (
             <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-200">
               {releasedMaterialsList.map((item) => {
-                const audioInfo = item.type === 'audio' ? getAudioUrlInfo(item.url) : null;
+                const isAudio = item.type === 'audio';
                 const pdfInfo = item.type === 'pdf' ? getPdfUrlInfo(item.url) : null;
 
                 return (
@@ -468,7 +468,7 @@ export function StudentDashboard({
                           <span className="truncate max-w-xs">{item.lectureTitle}</span>
                         </div>
                         <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-                          {item.type === 'audio' ? (
+                          {isAudio ? (
                             <Headphones className="w-4 h-4 text-[#064E3B] shrink-0" />
                           ) : (
                             <FileText className="w-4 h-4 text-[#064E3B] shrink-0" />
@@ -510,18 +510,7 @@ export function StudentDashboard({
                               <span>تحميل</span>
                             </a>
                           </>
-                        ) : audioInfo ? (
-                          <a
-                            href={audioInfo.downloadUrl}
-                            download
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#064E3B] text-white text-xs font-medium rounded-lg hover:bg-[#053e2f]"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                            <span>تحميل الصوت</span>
-                          </a>
-                        ) : (
+                        ) : !isAudio ? (
                           <a
                             href={item.url}
                             target="_blank"
@@ -531,26 +520,12 @@ export function StudentDashboard({
                             <span>فتح المرفق</span>
                             <ExternalLink className="w-3.5 h-3.5" />
                           </a>
-                        )}
+                        ) : null}
                       </div>
                     </div>
 
-                    {audioInfo && (
-                      audioInfo.isDriveIframe ? (
-                        <iframe
-                          src={audioInfo.drivePreviewUrl}
-                          title={item.title}
-                          className="w-full h-20 rounded-lg border border-slate-200 bg-slate-50"
-                          allow="autoplay"
-                        />
-                      ) : (
-                        <audio
-                          controls
-                          preload="metadata"
-                          src={audioInfo.streamUrl}
-                          className="w-full"
-                        />
-                      )
+                    {isAudio && (
+                      <AudioRecordingPlayer title={item.title} url={item.url} compact />
                     )}
                   </div>
                 );
