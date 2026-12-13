@@ -37,7 +37,13 @@ export class ErrorBoundary extends Component<Props, State> {
       let friendlyMessage = 'حدث تعارض تقني أثناء الاتصال بقاعدة البيانات أو تحميل الصفحة.';
       if (this.state.message.includes('Missing or insufficient permissions')) {
         friendlyMessage =
-          'لا توجد صلاحية كافية لإتمام هذه العملية، أو لم يكتمل تفعيل الحساب أو الدفعة بعد.';
+          'لا توجد صلاحية كافية لإتمام هذه العملية، أو لم يكتمل تفعيل الحساب أو نشر قواعد الأمان (firestore.rules) في Firebase بعد.';
+      } else if (
+        this.state.message.includes('the client is offline') ||
+        this.state.message.includes('NOT_FOUND')
+      ) {
+        friendlyMessage =
+          'تعذر الوصول إلى قاعدة بيانات Firestore (تأكد من إنشاء قاعدة البيانات في لوحة Firebase ومن اتصال الإنترنت).';
       }
 
       return (

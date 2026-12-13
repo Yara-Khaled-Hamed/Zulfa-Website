@@ -5,12 +5,14 @@ import {
   sendEmailVerification,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   type User,
 } from 'firebase/auth';
 import {
   BookOpen,
   CalendarClock,
   CheckCircle2,
+  ExternalLink,
   FileText,
   KeyRound,
   Lock,
@@ -18,7 +20,7 @@ import {
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
-import { auth, googleProvider, sha256Hex } from '../lib/firebase';
+import { auth, firebaseProjectId, googleProvider, sha256Hex } from '../lib/firebase';
 import { createOrUpdateStudentProfile } from '../lib/academyService';
 import type { Cohort, StudentProfile } from '../types/academy';
 
@@ -49,7 +51,13 @@ export function AuthPortal({
   const [passwordInput, setPasswordInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [errorCode, setErrorCode] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
+
+  const firebaseProvidersUrl = `https://console.firebase.google.com/project/${firebaseProjectId}/authentication/providers`;
+  const firebaseSettingsUrl = `https://console.firebase.google.com/project/${firebaseProjectId}/authentication/settings`;
+  const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
+  const isInIframe = typeof window !== 'undefined' && window.self !== window.top;
 
   // Onboarding / Cohort Enrollment State
   const [fullName, setFullName] = useState(user?.displayName || '');
@@ -62,18 +70,48 @@ export function AuthPortal({
 
   const handleGoogleSignIn = async () => {
     setErrorMsg('');
+    setErrorCode('');
     setInfoMsg('');
     setBusy(true);
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err: unknown) {
-      const code = (err as { code?: string })?.code;
+      console.error('Google sign-in error:', err);
+      const code = (err as { code?: string })?.code || 'unknown';
+      setErrorCode(code);
       if (code === 'auth/popup-closed-by-user') {
         setErrorMsg('تم إغلاق نافذة تسجيل الدخول قبل إتمام العملية.');
+      } else if (code === 'auth/unauthorized-domain') {
+        setErrorMsg(
+          `هذا النطاق (${currentHost}) غير مضاف بعد في قائمة النطاقات المصرح بها (Authorized domains) في Firebase Auth.`
+        );
+      } else if (code === 'auth/popup-blocked' || code === 'auth/cancelled-popup-request') {
+        setErrorMsg(
+          'حظر المتصفح النافذة المنبثقة لتسجيل الدخول. يمكنك السماح بالنوافذ المنبثقة لهذا الموقع أو استخدام خيار الدخول البديل أدناه.'
+        );
+      } else if (code === 'auth/operation-not-allowed') {
+        setErrorMsg('تسجيل الدخول بحساب Google غير مفعّل في لوحة Firebase Authentication.');
+      } else if (code === 'auth/network-request-failed') {
+        setErrorMsg('تعذر الاتصال بخدمة المصادقة. تأكد من الاتصال بالإنترنت وعدم حظر نطاقات Google أو Firebase.');
       } else {
-        setErrorMsg('تعذر تسجيل الدخول عبر Google. تأكد من السماح بالنوافذ المنبثقة.');
+        setErrorMsg(`تعذر تسجيل الدخول عبر Google (رمز الخطأ: ${code}).`);
       }
     } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleGoogleRedirectFallback = async () => {
+    setErrorMsg('');
+    setErrorCode('');
+    setBusy(true);
+    try {
+      await signInWithRedirect(auth, googleProvider);
+    } catch (err: unknown) {
+      console.error('Google redirect error:', err);
+      const code = (err as { code?: string })?.code || 'unknown';
+      setErrorCode(code);
+      setErrorMsg(`تعذر تسجيل الدخول عبر إعادة التوجيه (رمز الخطأ: ${code}).`);
       setBusy(false);
     }
   };
@@ -81,6 +119,7 @@ export function AuthPortal({
   const handleEmailPasswordSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+    setErrorCode('');
     setInfoMsg('');
     const trimmedEmail = emailInput.trim();
     if (!trimmedEmail || !passwordInput) {
@@ -99,19 +138,21 @@ export function AuthPortal({
         await signInWithEmailAndPassword(auth, trimmedEmail, passwordInput);
       }
     } catch (err: unknown) {
-      const code = (err as { code?: string })?.code || '';
+      console.error('Email/password auth error:', err);
+      const code = (err as { code?: string })?.code || 'unknown';
+      setErrorCode(code);
       if (code === 'auth/operation-not-allowed') {
         setErrorMsg(
-          'تسجيل الدخول بالبريد وكلمة المرور غير مفعّل في لوحة Firebase Auth بعد. يمكنك الدخول مباشرة عبر زر "الدخول بحساب Gmail (Google)" أو تفعيل Email/Password من Firebase Console.'
+          'مزود البريد وكلمة المرور (Email/Password) غير مفعّل في لوحة Firebase Console بعد. يجب على المشرف تفعيله من Firebase Authentication -> Sign-in method، أو الدخول مباشرة عبر حساب Google.'
         );
       } else if (code === 'auth/email-already-in-use') {
-        setErrorMsg('هذا البريد مسجل بالفعل. انتقل إلى تبويب تسجيل الدخول.');
-      } else if (code === 'auth/invalid-credential' || code === 'auth/wrong-password') {
+        setErrorMsg('هذا البريد مسجل بالفعل. انتقل إلى تبويب "لديّ حساب مسبقاً".');
+      } else if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
         setErrorMsg('البريد الإلكتروني أو الرقم السري غير صحيح.');
       } else if (code === 'auth/weak-password') {
         setErrorMsg('يجب أن يتكون الرقم السري من 6 أحرف أو أرقام على الأقل.');
       } else {
-        setErrorMsg('حدث خطأ أثناء المصادقة. يرجى التحقق من البيانات والمحاولة مرة أخرى.');
+        setErrorMsg(`حدث خطأ أثناء المصادقة (رمز الخطأ: ${code}).`);
       }
     } finally {
       setBusy(false);
@@ -592,9 +633,71 @@ export function AuthPortal({
             )}
 
             {errorMsg && (
-              <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3 leading-relaxed">
-                {errorMsg}
-              </p>
+              <div className="text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg p-3.5 space-y-2.5 leading-relaxed">
+                <p>{errorMsg}</p>
+
+                {errorCode === 'auth/unauthorized-domain' && (
+                  <div className="pt-1 border-t border-red-200/70 space-y-1.5">
+                    <p className="font-medium">
+                      أضف النطاق التالي في إعدادات Firebase Auth:
+                      <span className="block font-mono text-[11px] bg-white border border-red-200 rounded px-2 py-1 mt-1 select-all" dir="ltr">
+                        {currentHost}
+                      </span>
+                    </p>
+                    <a
+                      href={firebaseSettingsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 font-medium text-red-900 underline hover:text-red-700"
+                    >
+                      <span>فتح صفحة Authorized domains في Firebase Console</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
+                )}
+
+                {authMode === 'google' &&
+                  (errorCode === 'auth/popup-blocked' ||
+                    errorCode === 'auth/cancelled-popup-request' ||
+                    (errorCode && errorCode !== 'auth/popup-closed-by-user' && errorCode !== 'auth/unauthorized-domain')) && (
+                    <div className="pt-1 border-t border-red-200/70 flex flex-wrap items-center gap-2">
+                      {!isInIframe ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={handleGoogleRedirectFallback}
+                          className="px-3 py-1.5 bg-white border border-red-300 text-red-900 rounded-md font-medium hover:bg-red-100/60 cursor-pointer"
+                        >
+                          جرب الدخول بدون نافذة منبثقة (إعادة التوجيه)
+                        </button>
+                      ) : (
+                        <a
+                          href={typeof window !== 'undefined' ? window.location.href : '#'}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-red-300 text-red-900 rounded-md font-medium hover:bg-red-100/60"
+                        >
+                          <span>فتح البوابة في تبويب مستقل لتسجيل الدخول</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      )}
+                    </div>
+                  )}
+
+                {errorCode === 'auth/operation-not-allowed' && (
+                  <div className="pt-1 border-t border-red-200/70">
+                    <a
+                      href={firebaseProvidersUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 font-medium text-red-900 underline hover:text-red-700"
+                    >
+                      <span>فتح صفحة Sign-in providers في Firebase Console</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
+                )}
+              </div>
             )}
             {infoMsg && (
               <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg p-3 leading-relaxed">

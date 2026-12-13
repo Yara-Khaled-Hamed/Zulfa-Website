@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
+import { getRedirectResult, onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { auth } from './lib/firebase';
 import {
   checkIsAdmin,
@@ -72,6 +72,10 @@ function ZulfiAcademyApp() {
   );
 
   useEffect(() => {
+    void getRedirectResult(auth).catch((err) => {
+      console.error('Google redirect auth error:', err);
+    });
+
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       if (nextUser && nextUser.emailVerified) {
