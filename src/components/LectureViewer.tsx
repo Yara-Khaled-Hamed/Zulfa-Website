@@ -101,7 +101,7 @@ export function LectureViewer({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-[#0F2D6B] transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-[#0F5A45] transition-colors cursor-pointer"
         >
           <ArrowRight className="w-4 h-4" />
           <span>العودة إلى قائمة المحاضرات</span>
@@ -122,7 +122,7 @@ export function LectureViewer({
                 type="button"
                 disabled={!prevLecture}
                 onClick={() => prevLecture && onSelectLecture(prevLecture.id)}
-                className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#DDD2B5] bg-white text-xs font-medium text-[#0B1D42] rounded-lg hover:bg-[#F5EFE0] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#DDD2B5] bg-white text-xs font-medium text-[#082E23] rounded-lg hover:bg-[#F5EFE0] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
                 <span>السابقة</span>
@@ -131,7 +131,7 @@ export function LectureViewer({
                 type="button"
                 disabled={!nextLecture}
                 onClick={() => nextLecture && onSelectLecture(nextLecture.id)}
-                className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#DDD2B5] bg-white text-xs font-medium text-[#0B1D42] rounded-lg hover:bg-[#F5EFE0] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#DDD2B5] bg-white text-xs font-medium text-[#082E23] rounded-lg hover:bg-[#F5EFE0] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
               >
                 <span>التالية</span>
                 <ChevronLeft className="w-3.5 h-3.5" />
@@ -146,7 +146,7 @@ export function LectureViewer({
           {/* Primary Video, Audio & Summary Column */}
           <div className="lg:col-span-8 p-6 sm:p-8 space-y-6 border-b lg:border-b-0 lg:border-l border-[#E8DFC8]">
             <div className="space-y-2">
-              <h1 className="text-2xl sm:text-3xl font-bold text-[#0B1D42] text-balance">
+              <h1 className="text-2xl sm:text-3xl font-bold text-[#082E23] text-balance">
                 {lecture.title}
               </h1>
               <p className="text-xs text-slate-500 tabular-nums">
@@ -157,11 +157,11 @@ export function LectureViewer({
             {/* Video / Media Stage */}
             {(hasVideo || !hasAudio) && (
               resolvingTgVideo ? (
-                <div className="aspect-video w-full rounded-lg bg-[#0B1D42] border border-[#E8DFC8] flex items-center justify-center text-sm text-[#F5EFE0]">
+                <div className="aspect-video w-full rounded-lg bg-[#082E23] border border-[#E8DFC8] flex items-center justify-center text-sm text-[#F5EFE0]">
                   جارٍ تجهيز تسجيل المحاضرة للعرض مباشرة داخل الموقع...
                 </div>
               ) : resolvedDirectTgVideoUrl ? (
-                <div className="aspect-video w-full rounded-lg overflow-hidden bg-[#0B1D42] border border-[#E8DFC8]">
+                <div className="aspect-video w-full rounded-lg overflow-hidden bg-[#082E23] border border-[#E8DFC8]">
                   <video
                     src={resolvedDirectTgVideoUrl}
                     poster={tgVideoMedia?.posterUrl}
@@ -176,16 +176,16 @@ export function LectureViewer({
                   url={lecture.videoUrl}
                 />
               ) : video.kind === 'telegram-embed' && video.src ? (
-                <div className="border border-[#E8DFC8] rounded-lg p-4 bg-[#FBF7EC] space-y-2">
+                <div className="border border-[#E8DFC8] rounded-lg p-4 bg-[#FBF9F4] space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#0B1D42]">
+                    <span className="text-xs font-semibold text-[#082E23]">
                       تسجيل المحاضرة مضمّن داخل الموقع
                     </span>
                     <a
                       href={video.openUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-medium text-[#0F2D6B] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#0F5A45] hover:underline"
                     >
                       <span>فتح في تليجرام عند الحاجة</span>
                       <ExternalLink className="w-3.5 h-3.5" />
@@ -198,7 +198,7 @@ export function LectureViewer({
                   />
                 </div>
               ) : (
-                <div className="aspect-video w-full rounded-lg overflow-hidden bg-[#0B1D42] border border-[#E8DFC8]">
+                <div className="aspect-video w-full rounded-lg overflow-hidden bg-[#082E23] border border-[#E8DFC8]">
                   {video.kind === 'iframe' && video.src ? (
                     <iframe
                       src={video.src}
@@ -221,7 +221,7 @@ export function LectureViewer({
                         <button
                           type="button"
                           onClick={() => setPdfPreview({ title: lecture.title, url: video.openUrl })}
-                          className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#C89020] text-[#0B1D42] text-sm font-semibold rounded-lg hover:bg-[#D49B28] cursor-pointer"
+                          className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#C89020] text-[#082E23] text-sm font-semibold rounded-lg hover:bg-[#D9A22E] cursor-pointer"
                         >
                           <Eye className="w-4 h-4" />
                           <span>فتح داخل الموقع</span>
@@ -256,7 +256,7 @@ export function LectureViewer({
 
             {/* Scholarly Summary */}
             <div className="space-y-3 pt-2">
-              <h2 className="text-xl font-bold text-[#0B1D42]">ملخص المحاضرة والمحاور العلمية</h2>
+              <h2 className="text-xl font-bold text-[#082E23]">ملخص المحاضرة والمحاور العلمية</h2>
               <p className="text-sm sm:text-base text-slate-700 leading-relaxed whitespace-pre-line">
                 {lecture.summary || 'لا يوجد ملخص نصي مضاف لهذه المحاضرة.'}
               </p>
@@ -264,11 +264,11 @@ export function LectureViewer({
           </div>
 
           {/* Side Column: Materials, Subject Syllabus & Linked Quiz */}
-          <aside className="lg:col-span-4 p-6 sm:p-8 space-y-8 bg-[#FBF7EC]/70">
+          <aside className="lg:col-span-4 p-6 sm:p-8 space-y-8 bg-[#FBF9F4]/80">
             {/* Materials Section */}
             <div className="space-y-4">
               <div className="flex items-center justify-between border-b border-[#E8DFC8] pb-3">
-                <h2 className="text-lg font-bold text-[#0B1D42]">الماتيريال المرفقة</h2>
+                <h2 className="text-lg font-bold text-[#082E23]">الماتيريال المرفقة</h2>
                 <span className="text-xs text-slate-500 tabular-nums">
                   {lecture.materials.length} ملفات
                 </span>
@@ -291,7 +291,7 @@ export function LectureViewer({
                     return (
                       <li key={`${mat.title}-${idx}`} className="py-3.5 first:pt-0 last:pb-0 space-y-2.5">
                         <div className="space-y-1 min-w-0">
-                          <div className="flex items-center gap-2 text-sm font-medium text-[#0B1D42]">
+                          <div className="flex items-center gap-2 text-sm font-medium text-[#082E23]">
                             <FileText className="w-4 h-4 shrink-0 text-[#C89020]" />
                             <span className="truncate">{mat.title}</span>
                           </div>
@@ -303,7 +303,7 @@ export function LectureViewer({
                           <button
                             type="button"
                             onClick={() => setPdfPreview({ title: mat.title, url: mat.url })}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0F2D6B] text-white text-xs font-medium rounded-lg hover:bg-[#091E4A] cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0F5A45] text-white text-xs font-medium rounded-lg hover:bg-[#0B4635] cursor-pointer"
                           >
                             <Eye className="w-3.5 h-3.5" />
                             <span>عرض داخل الموقع</span>
@@ -313,7 +313,7 @@ export function LectureViewer({
                             download
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#DDD2B5] bg-white text-[#0B1D42] text-xs font-medium rounded-lg hover:bg-[#F5EFE0]"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#DDD2B5] bg-white text-[#082E23] text-xs font-medium rounded-lg hover:bg-[#F5EFE0]"
                           >
                             <Download className="w-3.5 h-3.5" />
                             <span>تحميل</span>
@@ -330,7 +330,7 @@ export function LectureViewer({
             {subjectLectures.length > 0 && (
               <div className="space-y-3 pt-4 border-t border-[#E8DFC8]">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-base font-bold text-[#0B1D42]">
+                  <h2 className="text-base font-bold text-[#082E23]">
                     محاضرات مادة {lecture.subject}
                   </h2>
                   <span className="text-xs text-slate-500 tabular-nums">
@@ -347,8 +347,8 @@ export function LectureViewer({
                         onClick={() => onSelectLecture(item.id)}
                         className={`w-full text-right px-3.5 py-2.5 flex items-center gap-2.5 transition-colors cursor-pointer ${
                           isCurrent
-                            ? 'bg-[#0F2D6B] text-white'
-                            : 'hover:bg-[#FBF7EC] text-[#0B1D42]'
+                            ? 'bg-[#0F5A45] text-white'
+                            : 'hover:bg-[#FBF9F4] text-[#082E23]'
                         }`}
                       >
                         <span
@@ -370,7 +370,7 @@ export function LectureViewer({
             {/* Linked Lecture Quiz Section */}
             <div className="space-y-4 pt-4 border-t border-[#E8DFC8]">
               <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold text-[#0B1D42]">اختبار المحاضرة</h2>
+                <h2 className="text-lg font-bold text-[#082E23]">اختبار المحاضرة</h2>
               </div>
 
               {!linkedQuiz ? (
@@ -378,7 +378,7 @@ export function LectureViewer({
               ) : (
                 <div className="space-y-4">
                   <div className="space-y-1">
-                    <h3 className="text-sm font-semibold text-[#0B1D42]">{linkedQuiz.title}</h3>
+                    <h3 className="text-sm font-semibold text-[#082E23]">{linkedQuiz.title}</h3>
                     <p className="text-xs text-slate-500 tabular-nums">
                       {linkedQuiz.questions.length} أسئلة · {linkedQuiz.durationMinutes} دقيقة · النجاح من {linkedQuiz.passingScore}%
                     </p>
@@ -397,7 +397,7 @@ export function LectureViewer({
 
                   {submission ? (
                     <div className="space-y-3 pt-1">
-                      <div className="flex items-center gap-2 text-sm font-semibold text-[#0F2D6B]">
+                      <div className="flex items-center gap-2 text-sm font-semibold text-[#0F5A45]">
                         <CheckCircle2 className="w-4 h-4 shrink-0 text-[#C89020]" />
                         <span className="tabular-nums">
                           تم تسليم الاختبار · درجتك {submission.score}% ({submission.correctCount}/{submission.totalQuestions})
@@ -406,7 +406,7 @@ export function LectureViewer({
                       <button
                         type="button"
                         onClick={() => onOpenQuiz(linkedQuiz)}
-                        className="w-full py-2.5 px-4 border border-[#DDD2B5] bg-white text-[#0B1D42] text-sm font-medium rounded-lg hover:bg-[#F5EFE0] transition-colors cursor-pointer"
+                        className="w-full py-2.5 px-4 border border-[#DDD2B5] bg-white text-[#082E23] text-sm font-medium rounded-lg hover:bg-[#F5EFE0] transition-colors cursor-pointer"
                       >
                         مراجعة إجاباتي
                       </button>
@@ -415,7 +415,7 @@ export function LectureViewer({
                     <button
                       type="button"
                       onClick={() => onOpenQuiz(linkedQuiz)}
-                      className="w-full py-2.5 px-4 bg-[#0F2D6B] text-white text-sm font-medium rounded-lg hover:bg-[#091E4A] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full py-2.5 px-4 bg-[#0F5A45] text-white text-sm font-medium rounded-lg hover:bg-[#0B4635] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <ClipboardCheck className="w-4 h-4" />
                       <span>بدء الاختبار الآن</span>

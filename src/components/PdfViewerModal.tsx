@@ -54,14 +54,14 @@ export function PdfViewerModal({ title, url, onClose }: PdfViewerModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#0B1D42]/70 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#082E23]/70 backdrop-blur-xs flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
       <div className="bg-white border border-[#E8DFC8] rounded-xl w-full max-w-5xl h-[88vh] flex flex-col overflow-hidden">
         <div className="px-5 py-4 border-b border-[#E8DFC8] bg-[#FFFDF8] flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base sm:text-lg font-bold text-[#0B1D42] truncate max-w-md">
+          <h2 className="text-base sm:text-lg font-bold text-[#082E23] truncate max-w-md">
             {title}
           </h2>
 
@@ -70,7 +70,7 @@ export function PdfViewerModal({ title, url, onClose }: PdfViewerModalProps) {
               <button
                 type="button"
                 onClick={() => setUseDirectPdfFallback((v) => !v)}
-                className="px-3 py-2 border border-[#DDD2B5] text-[#0B1D42] text-xs font-medium rounded-lg hover:bg-[#F5EFE0] cursor-pointer"
+                className="px-3 py-2 border border-[#DDD2B5] text-[#082E23] text-xs font-medium rounded-lg hover:bg-[#F5EFE0] cursor-pointer"
               >
                 {useDirectPdfFallback ? 'عارض Google للملف' : 'عارض المتصفح المباشر'}
               </button>
@@ -80,7 +80,7 @@ export function PdfViewerModal({ title, url, onClose }: PdfViewerModalProps) {
               download
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0F2D6B] text-white text-xs font-medium rounded-lg hover:bg-[#091E4A]"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0F5A45] text-white text-xs font-medium rounded-lg hover:bg-[#0B4635]"
             >
               <Download className="w-3.5 h-3.5" />
               <span>تحميل</span>
@@ -89,7 +89,7 @@ export function PdfViewerModal({ title, url, onClose }: PdfViewerModalProps) {
               href={pdf.originalUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#DDD2B5] text-[#0B1D42] text-xs font-medium rounded-lg hover:bg-[#F5EFE0]"
+              className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#DDD2B5] text-[#082E23] text-xs font-medium rounded-lg hover:bg-[#F5EFE0]"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>فتح في تبويب مستقل</span>
@@ -97,7 +97,7 @@ export function PdfViewerModal({ title, url, onClose }: PdfViewerModalProps) {
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex items-center gap-1 px-3 py-2 border border-[#DDD2B5] text-[#0B1D42] text-xs font-medium rounded-lg hover:bg-[#F5EFE0] cursor-pointer"
+              className="inline-flex items-center gap-1 px-3 py-2 border border-[#DDD2B5] text-[#082E23] text-xs font-medium rounded-lg hover:bg-[#F5EFE0] cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
               <span>إغلاق</span>
@@ -119,7 +119,7 @@ export function PdfViewerModal({ title, url, onClose }: PdfViewerModalProps) {
                 href={pdf.originalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0F2D6B] text-white text-sm font-medium rounded-lg hover:bg-[#091E4A]"
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0F5A45] text-white text-sm font-medium rounded-lg hover:bg-[#0B4635]"
               >
                 <span>فتح الملف في تليجرام</span>
                 <ExternalLink className="w-4 h-4" />

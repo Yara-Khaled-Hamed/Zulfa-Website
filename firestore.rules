@@ -147,7 +147,12 @@ service cloud.firestore {
         ])
         && isValidCohortId(data.cohortId)
         && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
-        && data.subject in ['العقيدة', 'الفقه', 'التزكية', 'الحديث']
+        && data.subject in [
+          'الفقه', 'العقيدة', 'الحديث', 'التزكية',
+          'الأربعون النووية', 'علوم القرآن', 'التفسير',
+          'أصول الفقه', 'مدخل لأصول الفقه وقواعده', 'النحو',
+          'المنظومة البيقونية', 'أصول الدعوة', 'شبهات وردود', 'مادة المنهج'
+        ]
         && data.lecturerName is string && data.lecturerName.size() >= 2 && data.lecturerName.size() <= 100
         && data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 500
         && data.releaseAt is string && data.releaseAt.size() >= 10 && data.releaseAt.size() <= 40
@@ -301,7 +306,15 @@ service cloud.firestore {
         && incoming().status == 'active'
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && exists(/databases/$(database)/documents/cohorts/$(incoming().cohortId));
+        && exists(/databases/$(database)/documents/cohorts/$(incoming().cohortId))
+        && (
+          isAdmin()
+          || (
+            hasVerifiedEmail()
+            && exists(/databases/$(database)/documents/preEnrolledStudents/$(request.auth.token.email.lower()))
+            && get(/databases/$(database)/documents/preEnrolledStudents/$(request.auth.token.email.lower())).data.cohortId == incoming().cohortId
+          )
+        );
       allow update: if isValidId(studentId)
         && isVerified()
         && isValidStudent(incoming())

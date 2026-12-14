@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Trash2,
   Upload,
+  UserPlus,
   Users,
 } from 'lucide-react';
 import { auth, BOOTSTRAPPED_ADMIN_EMAIL } from '../lib/firebase';
@@ -90,8 +91,10 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
   const [editingAdminEmail, setEditingAdminEmail] = useState<string | null>(null);
   const [editingAdminPass, setEditingAdminPass] = useState('');
 
-  // Excel Student Import State
+  // Excel & Single Student Registration State
   const [importCohortId, setImportCohortId] = useState('');
+  const [singleStudentName, setSingleStudentName] = useState('');
+  const [singleStudentEmail, setSingleStudentEmail] = useState('');
   const [parsedExcelRows, setParsedExcelRows] = useState<Array<{ fullName: string; email: string }>>([]);
   const [excelInvalidCount, setExcelInvalidCount] = useState(0);
   const [excelFileName, setExcelFileName] = useState('');
@@ -410,7 +413,44 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
       setExcelFileName('');
       await loadAllAdminData();
     } catch {
-      setFeedback({ type: 'err', text: 'تعذر استيراد بيانات الطلبة إلى قاعدة البيانات.' });
+      setFeedback({ type: 'err', text: 'تعذر استيراد بيانات الطلبة. يرجى المحاولة مرة أخرى.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAddSingleStudent = async (e: FormEvent) => {
+    e.preventDefault();
+    const targetCohort = cohorts.find((c) => c.id === (importCohortId || cohorts[0]?.id));
+    if (!targetCohort) {
+      setFeedback({ type: 'err', text: 'يرجى إنشاء واختيار الدفعة المستهدفة أولاً.' });
+      return;
+    }
+    const cleanName = singleStudentName.trim();
+    const cleanEmail = singleStudentEmail.trim().toLowerCase();
+    const emailRegex = /^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/i;
+    if (cleanName.length < 2 || !emailRegex.test(cleanEmail)) {
+      setFeedback({ type: 'err', text: 'يرجى إدخال اسم الطالب وبريده الإلكتروني بصورة صحيحة.' });
+      return;
+    }
+
+    setBusy(true);
+    setFeedback(null);
+    try {
+      await bulkImportPreEnrolledStudents({
+        cohortId: targetCohort.id,
+        cohortName: targetCohort.name,
+        rows: [{ fullName: cleanName, email: cleanEmail }],
+      });
+      setSingleStudentName('');
+      setSingleStudentEmail('');
+      setFeedback({
+        type: 'ok',
+        text: `تم إدراج الطالب "${cleanName}" في "${targetCohort.name}" بكلمة المرور الافتراضية (123456).`,
+      });
+      await loadAllAdminData();
+    } catch {
+      setFeedback({ type: 'err', text: 'تعذر تسجيل بيانات الطالب. يرجى المحاولة مرة أخرى.' });
     } finally {
       setBusy(false);
     }
@@ -473,8 +513,12 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
       await loadAllAdminData();
       onDataChanged();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'تعذر حفظ الاختبار.';
-      setFeedback({ type: 'err', text: msg });
+      const raw = err instanceof Error ? err.message : '';
+      if (raw.includes('موعد إغلاق الاختبار')) {
+        setFeedback({ type: 'err', text: 'يجب أن يكون موعد إغلاق الاختبار بعد موعد الفتح.' });
+      } else {
+        setFeedback({ type: 'err', text: 'تعذر حفظ الاختبار. تأكد من مواعيد الفتح والإغلاق وصحة الأسئلة.' });
+      }
     } finally {
       setBusy(false);
     }
@@ -488,11 +532,11 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
       <section className="bg-white border border-[#E8DFC8] rounded-xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-1.5">
           <p className="text-xs font-medium text-[#9E6B0D]">لوحة إشراف أكاديمية زلفي</p>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#0B1D42]">
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#082E23]">
             إدارة الدفعات والمحاضرات والاختبارات
           </h1>
           <p className="text-sm text-slate-600">
-            أنشئ الدفعات، حدد أيام نزول المحاضرات المسجلة والماتيريال، واضبط أوقات فتح وإغلاق الاختبارات.
+            أنشئ الدفعات، سجّل الطلبة، حدد أيام نزول المحاضرات المسجلة والماتيريال، واضبط أوقات فتح وإغلاق الاختبارات.
           </p>
         </div>
 
@@ -501,7 +545,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
             type="button"
             disabled={busy}
             onClick={handleSeedDemo}
-            className="inline-flex items-center gap-2 px-4 py-2.5 border border-[#DDD2B5] bg-white text-[#0B1D42] text-xs font-medium rounded-lg hover:bg-[#F5EFE0] disabled:opacity-60 cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 border border-[#DDD2B5] bg-white text-[#082E23] text-xs font-medium rounded-lg hover:bg-[#F5EFE0] disabled:opacity-60 cursor-pointer"
           >
             <Database className="w-4 h-4 text-[#C89020]" />
             <span>إضافة منهج تجريبي جاهز</span>
@@ -513,7 +557,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
         <div
           className={`p-4 rounded-xl border text-sm ${
             feedback.type === 'ok'
-              ? 'bg-[#F5EFE0] border-[#D49B28]/50 text-[#0F2D6B] font-medium'
+              ? 'bg-[#F5EFE0] border-[#C89020]/50 text-[#0F5A45] font-medium'
               : 'bg-red-50 border-red-200 text-red-700'
           }`}
         >
@@ -527,7 +571,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
           type="button"
           onClick={() => setTab('cohorts')}
           className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
-            tab === 'cohorts' ? 'bg-white text-[#0F2D6B] shadow-sm' : 'text-slate-600 hover:text-[#0B1D42]'
+            tab === 'cohorts' ? 'bg-white text-[#0F5A45] shadow-sm' : 'text-slate-600 hover:text-[#082E23]'
           }`}
         >
           <Users className="w-4 h-4" />
@@ -537,7 +581,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
           type="button"
           onClick={() => setTab('lectures')}
           className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
-            tab === 'lectures' ? 'bg-white text-[#0F2D6B] shadow-sm' : 'text-slate-600 hover:text-[#0B1D42]'
+            tab === 'lectures' ? 'bg-white text-[#0F5A45] shadow-sm' : 'text-slate-600 hover:text-[#082E23]'
           }`}
         >
           <BookOpen className="w-4 h-4" />
@@ -547,7 +591,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
           type="button"
           onClick={() => setTab('quizzes')}
           className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
-            tab === 'quizzes' ? 'bg-white text-[#0F2D6B] shadow-sm' : 'text-slate-600 hover:text-[#0B1D42]'
+            tab === 'quizzes' ? 'bg-white text-[#0F5A45] shadow-sm' : 'text-slate-600 hover:text-[#082E23]'
           }`}
         >
           <CalendarClock className="w-4 h-4" />
@@ -557,18 +601,18 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
           type="button"
           onClick={() => setTab('students')}
           className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
-            tab === 'students' ? 'bg-white text-[#0F2D6B] shadow-sm' : 'text-slate-600 hover:text-[#0B1D42]'
+            tab === 'students' ? 'bg-white text-[#0F5A45] shadow-sm' : 'text-slate-600 hover:text-[#082E23]'
           }`}
         >
           <ClipboardCheck className="w-4 h-4" />
-          <span>الطلبة والنتائج ({students.length})</span>
+          <span>الطلبة والنتائج ({students.length + preEnrolledList.length})</span>
         </button>
         {isPrimaryAdmin && (
           <button
             type="button"
             onClick={() => setTab('admins')}
             className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
-              tab === 'admins' ? 'bg-white text-[#0F2D6B] shadow-sm' : 'text-slate-600 hover:text-[#0B1D42]'
+              tab === 'admins' ? 'bg-white text-[#0F5A45] shadow-sm' : 'text-slate-600 hover:text-[#082E23]'
             }`}
           >
             <ShieldCheck className="w-4 h-4" />
@@ -591,14 +635,14 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                 className="lg:col-span-5 bg-white border border-[#E8DFC8] rounded-xl p-6 space-y-4"
               >
                 <div className="flex items-center justify-between">
-                  <h2 className="text-xl font-bold text-[#0B1D42]">
+                  <h2 className="text-xl font-bold text-[#082E23]">
                     {editingCohortId ? 'تعديل الدفعة' : 'إضافة دفعة جديدة'}
                   </h2>
                   {editingCohortId && (
                     <button
                       type="button"
                       onClick={resetCohortForm}
-                      className="text-xs text-slate-500 hover:text-[#0F2D6B] cursor-pointer"
+                      className="text-xs text-slate-500 hover:text-[#0F5A45] cursor-pointer"
                     >
                       إلغاء التعديل
                     </button>
@@ -677,7 +721,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full py-2.5 px-5 bg-[#0F2D6B] text-white text-sm font-medium rounded-lg hover:bg-[#091E4A] disabled:opacity-60 cursor-pointer"
+                  className="w-full py-2.5 px-5 bg-[#0F5A45] text-white text-sm font-medium rounded-lg hover:bg-[#0B4635] disabled:opacity-60 cursor-pointer"
                 >
                   {editingCohortId ? 'حفظ التعديلات' : 'إنشاء الدفعة'}
                 </button>
@@ -695,13 +739,13 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                         <div className="flex items-center gap-2 text-xs text-slate-500">
                           <span>{cohort.termLabel}</span>
                           <span aria-hidden="true">·</span>
-                          <span className={cohort.isActive ? 'text-[#0F2D6B] font-medium' : 'text-slate-400'}>
+                          <span className={cohort.isActive ? 'text-[#0F5A45] font-medium' : 'text-slate-400'}>
                             {cohort.isActive ? 'نشطة' : 'مؤرشفة'}
                           </span>
                           <span aria-hidden="true">·</span>
                           <span>{cohort.requiresCode ? 'بكود انضمام' : 'تسجيل مفتوح'}</span>
                         </div>
-                        <h3 className="text-base font-bold text-[#0B1D42]">{cohort.name}</h3>
+                        <h3 className="text-base font-bold text-[#082E23]">{cohort.name}</h3>
                         {cohort.description && (
                           <p className="text-xs text-slate-600">{cohort.description}</p>
                         )}
@@ -719,7 +763,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                             setCohortRequiresCode(cohort.requiresCode);
                             setCohortCodePlain('');
                           }}
-                          className="p-2 border border-[#E8DFC8] rounded-lg text-slate-600 hover:text-[#0F2D6B] hover:bg-[#F5EFE0] cursor-pointer"
+                          className="p-2 border border-[#E8DFC8] rounded-lg text-slate-600 hover:text-[#0F5A45] hover:bg-[#F5EFE0] cursor-pointer"
                           title="تعديل"
                         >
                           <Edit3 className="w-4 h-4" />
@@ -763,14 +807,14 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                 className="lg:col-span-6 bg-white border border-[#E8DFC8] rounded-xl p-6 space-y-4"
               >
                 <div className="flex items-center justify-between">
-                  <h2 className="text-xl font-bold text-[#0B1D42]">
+                  <h2 className="text-xl font-bold text-[#082E23]">
                     {editingLectureId ? 'تعديل المحاضرة' : 'إضافة محاضرة مجدولة'}
                   </h2>
                   {editingLectureId && (
                     <button
                       type="button"
                       onClick={resetLectureForm}
-                      className="text-xs text-slate-500 hover:text-[#0F2D6B] cursor-pointer"
+                      className="text-xs text-slate-500 hover:text-[#0F5A45] cursor-pointer"
                     >
                       إلغاء التعديل
                     </button>
@@ -914,7 +958,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                 {/* Materials Attachment List */}
                 <div className="space-y-3 pt-2 border-t border-[#EFE8D5]">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[#0B1D42]">الماتيريال والمرفقات</span>
+                    <span className="text-xs font-semibold text-[#082E23]">الماتيريال والمرفقات</span>
                     <button
                       type="button"
                       onClick={() =>
@@ -922,7 +966,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                           prev.length < 10 ? [...prev, { title: '', type: 'pdf', url: '' }] : prev
                         )
                       }
-                      className="inline-flex items-center gap-1 text-xs font-medium text-[#0F2D6B] cursor-pointer"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#0F5A45] cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>إضافة مرفق</span>
@@ -996,7 +1040,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full py-2.5 px-5 bg-[#0F2D6B] text-white text-sm font-medium rounded-lg hover:bg-[#091E4A] disabled:opacity-60 cursor-pointer"
+                  className="w-full py-2.5 px-5 bg-[#0F5A45] text-white text-sm font-medium rounded-lg hover:bg-[#0B4635] disabled:opacity-60 cursor-pointer"
                 >
                   {editingLectureId ? 'حفظ تعديلات المحاضرة' : 'حفظ المحاضرة والماتيريال'}
                 </button>
@@ -1012,7 +1056,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                         <p className="text-xs text-slate-500 tabular-nums">
                           {cohortMap.get(lec.cohortId) || lec.cohortId} · {lec.subject} · {lec.materials.length} مرفقات
                         </p>
-                        <h3 className="text-sm font-bold text-[#0B1D42]">{lec.title}</h3>
+                        <h3 className="text-sm font-bold text-[#082E23]">{lec.title}</h3>
                         <p className="text-xs text-slate-600 tabular-nums">
                           موعد النزول: {formatArabicDateShort(lec.releaseAt)} · {lec.lecturerName}
                         </p>
@@ -1081,14 +1125,14 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                 className="lg:col-span-6 bg-white border border-[#E8DFC8] rounded-xl p-6 space-y-4"
               >
                 <div className="flex items-center justify-between">
-                  <h2 className="text-xl font-bold text-[#0B1D42]">
+                  <h2 className="text-xl font-bold text-[#082E23]">
                     {editingQuizId ? 'تعديل الاختبار' : 'إضافة اختبار لمحاضرة'}
                   </h2>
                   {editingQuizId && (
                     <button
                       type="button"
                       onClick={resetQuizForm}
-                      className="text-xs text-slate-500 hover:text-[#0F2D6B] cursor-pointer"
+                      className="text-xs text-slate-500 hover:text-[#0F5A45] cursor-pointer"
                     >
                       إلغاء التعديل
                     </button>
@@ -1206,7 +1250,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                 {/* Questions Builder */}
                 <div className="space-y-4 pt-3 border-t border-[#EFE8D5]">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[#0B1D42]">
+                    <span className="text-xs font-semibold text-[#082E23]">
                       أسئلة الاختبار ({quizQuestions.length})
                     </span>
                     <button
@@ -1218,7 +1262,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                             : prev
                         )
                       }
-                      className="inline-flex items-center gap-1 text-xs font-medium text-[#0F2D6B] cursor-pointer"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#0F5A45] cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>إضافة سؤال</span>
@@ -1226,9 +1270,9 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                   </div>
 
                   {quizQuestions.map((q, qIdx) => (
-                    <div key={qIdx} className="p-4 bg-[#FBF7EC] border border-[#E8DFC8] rounded-lg space-y-3">
+                    <div key={qIdx} className="p-4 bg-[#FBF9F4] border border-[#E8DFC8] rounded-lg space-y-3">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[#0F2D6B] tabular-nums">
+                        <span className="text-xs font-bold text-[#0F5A45] tabular-nums">
                           سؤال {qIdx + 1}
                         </span>
                         {quizQuestions.length > 1 && (
@@ -1312,7 +1356,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full py-2.5 px-5 bg-[#0F2D6B] text-white text-sm font-medium rounded-lg hover:bg-[#091E4A] disabled:opacity-60 cursor-pointer"
+                  className="w-full py-2.5 px-5 bg-[#0F5A45] text-white text-sm font-medium rounded-lg hover:bg-[#0B4635] disabled:opacity-60 cursor-pointer"
                 >
                   {editingQuizId ? 'حفظ تعديلات الاختبار' : 'اعتماد ونشر الاختبار'}
                 </button>
@@ -1328,7 +1372,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                         <p className="text-xs text-slate-500 tabular-nums">
                           {cohortMap.get(q.cohortId) || q.cohortId} · {q.questions.length} أسئلة
                         </p>
-                        <h3 className="text-sm font-bold text-[#0B1D42]">{q.title}</h3>
+                        <h3 className="text-sm font-bold text-[#082E23]">{q.title}</h3>
                         <p className="text-xs text-slate-600 tabular-nums">
                           يفتح: {formatArabicDateShort(q.openAt)} — يغلق: {formatArabicDateShort(q.closeAt)}
                         </p>
@@ -1386,28 +1430,26 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
           {/* TAB 4: STUDENTS & SUBMISSIONS */}
           {tab === 'students' && (
             <div className="space-y-8">
-              {/* Bulk Excel Import Card */}
-              <div className="bg-white border border-[#E8DFC8] rounded-xl p-6 space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#EFE8D5] pb-4">
-                  <div className="flex items-start gap-3">
-                    <FileSpreadsheet className="w-5 h-5 text-[#C89020] shrink-0 mt-0.5" />
-                    <div className="space-y-1">
-                      <h2 className="text-lg font-bold text-[#0B1D42]">
-                        استيراد أسماء وبريد الطلبة من شيت إكسل (Excel / CSV)
+              {/* Single Student Quick Registration + Bulk Excel Import */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <form
+                  onSubmit={handleAddSingleStudent}
+                  className="lg:col-span-5 bg-white border border-[#E8DFC8] rounded-xl p-6 space-y-4"
+                >
+                  <div className="flex items-start gap-2.5 border-b border-[#EFE8D5] pb-3.5">
+                    <UserPlus className="w-5 h-5 text-[#0F5A45] shrink-0 mt-0.5" />
+                    <div>
+                      <h2 className="text-base font-bold text-[#082E23]">
+                        تسجيل طالب فردي بالاسم والبريد
                       </h2>
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        ارفع ملفاً يحتوي على عمود <span className="font-semibold text-slate-800">الاسم</span> وعمود{' '}
-                        <span className="font-semibold text-slate-800">البريد الإلكتروني</span>. يُربط كل طالب بالدفعة المختارة وتُعيَّن له كلمة المرور الافتراضية{' '}
-                        <span className="font-mono font-semibold text-slate-900" dir="ltr">123456</span>{' '}
-                        ويُجبر على تغييرها عند أول دخول.
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        يُسجَّل الطالب في الدفعة بكلمة المرور الافتراضية (123456) ويُسمح له بالدخول.
                       </p>
                     </div>
                   </div>
-                </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-                  <div className="md:col-span-5 space-y-1">
-                    <label className="block text-xs font-medium text-slate-700">الدفعة المستهدفة</label>
+                  <div className="space-y-1">
+                    <label className="block text-xs font-medium text-slate-700">الدفعة</label>
                     <select
                       value={importCohortId || cohorts[0]?.id || ''}
                       onChange={(e) => setImportCohortId(e.target.value)}
@@ -1421,93 +1463,163 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     </select>
                   </div>
 
-                  <div className="md:col-span-7 space-y-1">
-                    <label className="block text-xs font-medium text-slate-700">
-                      ملف الطلبة (.xlsx / .xls / .csv)
-                    </label>
-                    <label className="flex items-center justify-between gap-3 px-4 py-2 border border-dashed border-[#DDD2B5] rounded-lg bg-[#FBF7EC] hover:bg-[#F5EFE0] cursor-pointer text-xs text-slate-700">
-                      <span className="inline-flex items-center gap-2 truncate">
-                        <Upload className="w-4 h-4 text-[#C89020] shrink-0" />
-                        <span className="truncate">
-                          {excelFileName || 'اضغط لاختيار ملف الإكسل من جهازك'}
-                        </span>
-                      </span>
-                      <span className="text-[#0F2D6B] font-medium shrink-0">استعراض</span>
-                      <input
-                        type="file"
-                        accept=".xlsx,.xls,.csv"
-                        onChange={handleExcelFileChange}
-                        className="sr-only"
-                      />
-                    </label>
+                  <div className="space-y-1">
+                    <label className="block text-xs font-medium text-slate-700">اسم الطالب الكامل</label>
+                    <input
+                      type="text"
+                      value={singleStudentName}
+                      onChange={(e) => setSingleStudentName(e.target.value)}
+                      placeholder="مثال: عبد الرحمن بن صالح"
+                      className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm"
+                      required
+                    />
                   </div>
-                </div>
 
-                {parsedExcelRows.length > 0 && (
-                  <div className="border border-[#E8DFC8] rounded-lg overflow-hidden space-y-3 bg-[#FBF7EC] p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <p className="text-xs font-medium text-[#0B1D42]">
-                        تمت قراءة <span className="font-bold text-[#0F2D6B] tabular-nums">{parsedExcelRows.length}</span> طالب صالح للتسجيل
-                        {excelInvalidCount > 0 && (
-                          <span className="text-[#9E6B0D] mr-2">
-                            (وتجاوز {excelInvalidCount} صف غير مكتمل)
-                          </span>
-                        )}
-                      </p>
-                      <button
-                        type="button"
-                        disabled={busy || cohorts.length === 0}
-                        onClick={handleConfirmExcelImport}
-                        className="px-4 py-2 bg-[#0F2D6B] text-white text-xs font-medium rounded-lg hover:bg-[#091E4A] disabled:opacity-60 cursor-pointer"
-                      >
-                        {busy
-                          ? 'جارٍ تسجيل الطلبة...'
-                          : `اعتماد وتسجيل ${parsedExcelRows.length} طالب بالباسورد (123456)`}
-                      </button>
-                    </div>
+                  <div className="space-y-1">
+                    <label className="block text-xs font-medium text-slate-700">البريد الإلكتروني</label>
+                    <input
+                      type="email"
+                      dir="ltr"
+                      value={singleStudentEmail}
+                      onChange={(e) => setSingleStudentEmail(e.target.value)}
+                      placeholder="student@gmail.com"
+                      className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm"
+                      required
+                    />
+                  </div>
 
-                    <div className="bg-white border border-[#E8DFC8] rounded-lg overflow-x-auto">
-                      <table className="w-full text-right text-xs">
-                        <thead className="bg-[#FBF7EC] border-b border-[#E8DFC8] text-slate-600">
-                          <tr>
-                            <th className="py-2 px-3 font-semibold">#</th>
-                            <th className="py-2 px-3 font-semibold">اسم الطالب</th>
-                            <th className="py-2 px-3 font-semibold">البريد الإلكتروني</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#EFE8D5]">
-                          {parsedExcelRows.slice(0, 8).map((row, idx) => (
-                            <tr key={`${row.email}-${idx}`}>
-                              <td className="py-2 px-3 text-slate-500 tabular-nums">{idx + 1}</td>
-                              <td className="py-2 px-3 font-medium text-[#0B1D42]">{row.fullName}</td>
-                              <td className="py-2 px-3 font-mono text-slate-600" dir="ltr">
-                                {row.email}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                      {parsedExcelRows.length > 8 && (
-                        <p className="px-3 py-2 text-[11px] text-slate-500 border-t border-[#EFE8D5]">
-                          ... و {parsedExcelRows.length - 8} طالب آخر سيتم تسجيلهم في نفس الدفعة.
+                  <button
+                    type="submit"
+                    disabled={busy || cohorts.length === 0}
+                    className="w-full py-2.5 px-5 bg-[#0F5A45] text-white text-sm font-medium rounded-lg hover:bg-[#0B4635] disabled:opacity-60 cursor-pointer"
+                  >
+                    {busy ? 'جارٍ التسجيل...' : 'إدراج الطالب في الدفعة'}
+                  </button>
+                </form>
+
+                {/* Bulk Excel Import Card */}
+                <div className="lg:col-span-7 bg-white border border-[#E8DFC8] rounded-xl p-6 space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#EFE8D5] pb-4">
+                    <div className="flex items-start gap-3">
+                      <FileSpreadsheet className="w-5 h-5 text-[#C89020] shrink-0 mt-0.5" />
+                      <div className="space-y-1">
+                        <h2 className="text-base font-bold text-[#082E23]">
+                          استيراد جماعي من شيت إكسل (Excel / CSV)
+                        </h2>
+                        <p className="text-xs text-slate-600 leading-relaxed">
+                          ارفع ملفاً يحتوي على عمود <span className="font-semibold text-slate-800">الاسم</span> وعمود{' '}
+                          <span className="font-semibold text-slate-800">البريد الإلكتروني</span>. يُربط كل طالب بالدفعة المختارة وتُعيَّن له كلمة المرور الافتراضية{' '}
+                          <span className="font-mono font-semibold text-slate-900" dir="ltr">123456</span>{' '}
+                          ويُجبر على تغييرها عند أول دخول.
                         </p>
-                      )}
+                      </div>
                     </div>
                   </div>
-                )}
+
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+                    <div className="md:col-span-5 space-y-1">
+                      <label className="block text-xs font-medium text-slate-700">الدفعة المستهدفة</label>
+                      <select
+                        value={importCohortId || cohorts[0]?.id || ''}
+                        onChange={(e) => setImportCohortId(e.target.value)}
+                        className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg bg-white text-sm"
+                      >
+                        {cohorts.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name} ({c.termLabel})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="md:col-span-7 space-y-1">
+                      <label className="block text-xs font-medium text-slate-700">
+                        ملف الطلبة (.xlsx / .xls / .csv)
+                      </label>
+                      <label className="flex items-center justify-between gap-3 px-4 py-2 border border-dashed border-[#DDD2B5] rounded-lg bg-[#FBF9F4] hover:bg-[#F5EFE0] cursor-pointer text-xs text-slate-700">
+                        <span className="inline-flex items-center gap-2 truncate">
+                          <Upload className="w-4 h-4 text-[#C89020] shrink-0" />
+                          <span className="truncate">
+                            {excelFileName || 'اضغط لاختيار ملف الإكسل من جهازك'}
+                          </span>
+                        </span>
+                        <span className="text-[#0F5A45] font-medium shrink-0">استعراض</span>
+                        <input
+                          type="file"
+                          accept=".xlsx,.xls,.csv"
+                          onChange={handleExcelFileChange}
+                          className="sr-only"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {parsedExcelRows.length > 0 && (
+                    <div className="border border-[#E8DFC8] rounded-lg overflow-hidden space-y-3 bg-[#FBF9F4] p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-xs font-medium text-[#082E23]">
+                          تمت قراءة <span className="font-bold text-[#0F5A45] tabular-nums">{parsedExcelRows.length}</span> طالب صالح للتسجيل
+                          {excelInvalidCount > 0 && (
+                            <span className="text-[#9E6B0D] mr-2">
+                              (وتجاوز {excelInvalidCount} صف غير مكتمل)
+                            </span>
+                          )}
+                        </p>
+                        <button
+                          type="button"
+                          disabled={busy || cohorts.length === 0}
+                          onClick={handleConfirmExcelImport}
+                          className="px-4 py-2 bg-[#0F5A45] text-white text-xs font-medium rounded-lg hover:bg-[#0B4635] disabled:opacity-60 cursor-pointer"
+                        >
+                          {busy
+                            ? 'جارٍ تسجيل الطلبة...'
+                            : `اعتماد وتسجيل ${parsedExcelRows.length} طالب بالباسورد (123456)`}
+                        </button>
+                      </div>
+
+                      <div className="bg-white border border-[#E8DFC8] rounded-lg overflow-x-auto">
+                        <table className="w-full text-right text-xs">
+                          <thead className="bg-[#FBF9F4] border-b border-[#E8DFC8] text-slate-600">
+                            <tr>
+                              <th className="py-2 px-3 font-semibold">#</th>
+                              <th className="py-2 px-3 font-semibold">اسم الطالب</th>
+                              <th className="py-2 px-3 font-semibold">البريد الإلكتروني</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#EFE8D5]">
+                            {parsedExcelRows.slice(0, 8).map((row, idx) => (
+                              <tr key={`${row.email}-${idx}`}>
+                                <td className="py-2 px-3 text-slate-500 tabular-nums">{idx + 1}</td>
+                                <td className="py-2 px-3 font-medium text-[#082E23]">{row.fullName}</td>
+                                <td className="py-2 px-3 font-mono text-slate-600" dir="ltr">
+                                  {row.email}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        {parsedExcelRows.length > 8 && (
+                          <p className="px-3 py-2 text-[11px] text-slate-500 border-t border-[#EFE8D5]">
+                            ... و {parsedExcelRows.length - 8} طالب آخر سيتم تسجيلهم في نفس الدفعة.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Pre-enrolled Excel Students Table */}
               {preEnrolledList.length > 0 && (
                 <div className="bg-white border border-[#E8DFC8] rounded-xl overflow-x-auto">
                   <div className="px-6 py-4 border-b border-[#E8DFC8] flex items-center justify-between">
-                    <h2 className="text-lg font-bold text-[#0B1D42]">
+                    <h2 className="text-lg font-bold text-[#082E23]">
                       قائمة الطلبة المرفوعة من الإكسل (كلمة المرور الافتراضية: 123456)
                     </h2>
                     <span className="text-xs text-slate-500 tabular-nums">{preEnrolledList.length} سجل</span>
                   </div>
                   <table className="w-full text-right text-sm">
-                    <thead className="bg-[#FBF7EC] border-b border-[#E8DFC8] text-xs text-slate-600">
+                    <thead className="bg-[#FBF9F4] border-b border-[#E8DFC8] text-xs text-slate-600">
                       <tr>
                         <th className="py-3 px-5 font-semibold">الاسم</th>
                         <th className="py-3 px-5 font-semibold">البريد الإلكتروني</th>
@@ -1519,7 +1631,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     <tbody className="divide-y divide-[#EFE8D5]">
                       {preEnrolledList.map((entry) => (
                         <tr key={entry.id}>
-                          <td className="py-3 px-5 font-medium text-[#0B1D42]">{entry.fullName}</td>
+                          <td className="py-3 px-5 font-medium text-[#082E23]">{entry.fullName}</td>
                           <td className="py-3 px-5 font-mono text-xs text-slate-600" dir="ltr">
                             {entry.email}
                           </td>
@@ -1528,7 +1640,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                             <span
                               className={
                                 entry.status === 'claimed'
-                                  ? 'text-[#0F2D6B] font-medium'
+                                  ? 'text-[#0F5A45] font-medium'
                                   : 'text-[#9E6B0D] font-medium'
                               }
                             >
@@ -1559,14 +1671,14 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
 
               <div className="bg-white border border-[#E8DFC8] rounded-xl overflow-x-auto">
                 <div className="px-6 py-4 border-b border-[#E8DFC8] flex items-center justify-between">
-                  <h2 className="text-lg font-bold text-[#0B1D42]">الطلبة المسجلون</h2>
+                  <h2 className="text-lg font-bold text-[#082E23]">الطلبة المسجلون</h2>
                   <span className="text-xs text-slate-500 tabular-nums">{students.length} طالب</span>
                 </div>
                 {students.length === 0 ? (
                   <p className="p-8 text-center text-sm text-slate-500">لا يوجد طلبة مسجلون بعد.</p>
                 ) : (
                   <table className="w-full text-right text-sm">
-                    <thead className="bg-[#FBF7EC] border-b border-[#E8DFC8] text-xs text-slate-600">
+                    <thead className="bg-[#FBF9F4] border-b border-[#E8DFC8] text-xs text-slate-600">
                       <tr>
                         <th className="py-3 px-5 font-semibold">الاسم</th>
                         <th className="py-3 px-5 font-semibold">البريد (Gmail)</th>
@@ -1578,7 +1690,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     <tbody className="divide-y divide-[#EFE8D5]">
                       {students.map((st) => (
                         <tr key={st.id}>
-                          <td className="py-3.5 px-5 font-medium text-[#0B1D42]">{st.fullName}</td>
+                          <td className="py-3.5 px-5 font-medium text-[#082E23]">{st.fullName}</td>
                           <td className="py-3.5 px-5 font-mono text-xs text-slate-600" dir="ltr">
                             {st.email}
                           </td>
@@ -1586,7 +1698,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                           <td className="py-3.5 px-5">
                             <span
                               className={`text-xs font-medium ${
-                                st.status === 'active' ? 'text-[#0F2D6B]' : 'text-red-700'
+                                st.status === 'active' ? 'text-[#0F5A45]' : 'text-red-700'
                               }`}
                             >
                               {st.status === 'active' ? 'نشط' : 'موقوف'}
@@ -1602,7 +1714,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                                 );
                                 await loadAllAdminData();
                               }}
-                              className="text-xs font-medium text-slate-700 hover:text-[#0F2D6B] underline cursor-pointer"
+                              className="text-xs font-medium text-slate-700 hover:text-[#0F5A45] underline cursor-pointer"
                             >
                               {st.status === 'active' ? 'إيقاف مؤقت' : 'تفعيل الحساب'}
                             </button>
@@ -1616,14 +1728,14 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
 
               <div className="bg-white border border-[#E8DFC8] rounded-xl overflow-x-auto">
                 <div className="px-6 py-4 border-b border-[#E8DFC8] flex items-center justify-between">
-                  <h2 className="text-lg font-bold text-[#0B1D42]">نتائج تسليم الاختبارات</h2>
+                  <h2 className="text-lg font-bold text-[#082E23]">نتائج تسليم الاختبارات</h2>
                   <span className="text-xs text-slate-500 tabular-nums">{submissions.length} تسليم</span>
                 </div>
                 {submissions.length === 0 ? (
                   <p className="p-8 text-center text-sm text-slate-500">لا توجد نتائج اختبارات بعد.</p>
                 ) : (
                   <table className="w-full text-right text-sm">
-                    <thead className="bg-[#FBF7EC] border-b border-[#E8DFC8] text-xs text-slate-600">
+                    <thead className="bg-[#FBF9F4] border-b border-[#E8DFC8] text-xs text-slate-600">
                       <tr>
                         <th className="py-3 px-5 font-semibold">الطالب</th>
                         <th className="py-3 px-5 font-semibold">الدفعة</th>
@@ -1636,7 +1748,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                         const quiz = quizzes.find((q) => q.id === sub.quizId);
                         return (
                           <tr key={sub.id}>
-                            <td className="py-3.5 px-5 font-medium text-[#0B1D42]">
+                            <td className="py-3.5 px-5 font-medium text-[#082E23]">
                               {sub.studentName}
                             </td>
                             <td className="py-3.5 px-5 text-slate-600">
@@ -1645,7 +1757,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                             <td className="py-3.5 px-5 text-slate-700">
                               {quiz?.title || sub.quizId}
                             </td>
-                            <td className="py-3.5 px-5 tabular-nums font-bold text-[#0F2D6B]">
+                            <td className="py-3.5 px-5 tabular-nums font-bold text-[#0F5A45]">
                               <span className="inline-flex items-center gap-1.5">
                                 <CheckCircle2 className="w-4 h-4 text-[#C89020]" />
                                 <span>
@@ -1698,7 +1810,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                 }}
                 className="lg:col-span-5 bg-white border border-[#E8DFC8] rounded-xl p-6 space-y-4"
               >
-                <h2 className="text-xl font-bold text-[#0B1D42]">إضافة مشرف جديد بالبريد</h2>
+                <h2 className="text-xl font-bold text-[#082E23]">إضافة مشرف جديد بالبريد</h2>
                 <p className="text-xs text-slate-600 leading-relaxed">
                   فقط المشرف الأساسي والبريد المضاف في هذه القائمة يُسمح لهم بالدخول إلى لوحة الإدارة بعد إدخال كلمة المرور المحددة لكل بريد.
                 </p>
@@ -1744,7 +1856,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full py-2.5 px-5 bg-[#0F2D6B] text-white text-sm font-medium rounded-lg hover:bg-[#091E4A] disabled:opacity-60 cursor-pointer"
+                  className="w-full py-2.5 px-5 bg-[#0F5A45] text-white text-sm font-medium rounded-lg hover:bg-[#0B4635] disabled:opacity-60 cursor-pointer"
                 >
                   إضافة إلى قائمة المشرفين
                 </button>
@@ -1754,7 +1866,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                 <div className="p-5 flex items-center justify-between gap-4">
                   <div className="space-y-0.5">
                     <p className="text-xs font-medium text-[#9E6B0D]">المشرف الأساسي (دائم)</p>
-                    <p className="text-sm font-mono text-[#0B1D42]" dir="ltr">
+                    <p className="text-sm font-mono text-[#082E23]" dir="ltr">
                       {BOOTSTRAPPED_ADMIN_EMAIL}
                     </p>
                   </div>
@@ -1770,13 +1882,13 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     <div key={entry.id} className="p-5 space-y-3">
                       <div className="flex items-center justify-between gap-4">
                         <div className="space-y-0.5">
-                          <p className="text-sm font-mono text-[#0B1D42]" dir="ltr">
+                          <p className="text-sm font-mono text-[#082E23]" dir="ltr">
                             {entry.email}
                           </p>
                           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                             {entry.note && <span>{entry.note}</span>}
                             {entry.note && <span aria-hidden="true">·</span>}
-                            <span className={entry.passwordHash ? 'text-[#0F2D6B]' : 'text-[#9E6B0D]'}>
+                            <span className={entry.passwordHash ? 'text-[#0F5A45]' : 'text-[#9E6B0D]'}>
                               {entry.passwordHash ? 'كلمة مرور معيّنة' : 'بدون كلمة مرور (سيُنشئها عند الدخول)'}
                             </span>
                           </div>
@@ -1791,7 +1903,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                               );
                               setEditingAdminPass('');
                             }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#E8DFC8] rounded-lg text-xs font-medium text-[#0B1D42] hover:bg-[#F5EFE0] cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#E8DFC8] rounded-lg text-xs font-medium text-[#082E23] hover:bg-[#F5EFE0] cursor-pointer"
                             title="تعيين أو تغيير كلمة المرور"
                           >
                             <KeyRound className="w-3.5 h-3.5 text-[#C89020]" />
@@ -1847,7 +1959,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                                 setBusy(false);
                               }
                             }}
-                            className="px-3.5 py-1.5 bg-[#0F2D6B] text-white text-xs font-medium rounded-lg hover:bg-[#091E4A] cursor-pointer"
+                            className="px-3.5 py-1.5 bg-[#0F5A45] text-white text-xs font-medium rounded-lg hover:bg-[#0B4635] cursor-pointer"
                           >
                             حفظ
                           </button>

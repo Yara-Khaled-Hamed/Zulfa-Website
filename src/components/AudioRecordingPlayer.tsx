@@ -123,13 +123,13 @@ export function AudioRecordingPlayer({ title, url, compact = false }: AudioRecor
 
   return (
     <div
-      className={`border border-[#E8DFC8] rounded-lg bg-[#FBF7EC] ${
+      className={`border border-[#E8DFC8] rounded-lg bg-[#FBF9F4] ${
         compact ? 'p-3.5 space-y-2.5' : 'p-5 space-y-3.5'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-sm font-bold text-[#0B1D42] min-w-0">
-          <Headphones className="w-4 h-4 text-[#0F2D6B] shrink-0" />
+        <div className="flex items-center gap-2 text-sm font-bold text-[#082E23] min-w-0">
+          <Headphones className="w-4 h-4 text-[#0F5A45] shrink-0" />
           <span className="truncate">{title}</span>
         </div>
 
@@ -138,7 +138,7 @@ export function AudioRecordingPlayer({ title, url, compact = false }: AudioRecor
           download
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0F2D6B] text-white text-xs font-medium rounded-lg hover:bg-[#091E4A] shrink-0"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0F5A45] text-white text-xs font-medium rounded-lg hover:bg-[#0B4635] shrink-0"
         >
           <Download className="w-3.5 h-3.5" />
           <span>{audioInfo.kind.startsWith('telegram') && !directTelegramCdnUrl ? 'فتح' : 'تحميل الصوت'}</span>
@@ -172,7 +172,7 @@ export function AudioRecordingPlayer({ title, url, compact = false }: AudioRecor
               type="button"
               onClick={togglePlay}
               aria-label={isPlaying ? 'إيقاف مؤقت' : 'تشغيل التسجيل'}
-              className="w-10 h-10 rounded-full bg-[#0F2D6B] text-white flex items-center justify-center hover:bg-[#091E4A] transition-colors shrink-0 cursor-pointer"
+              className="w-10 h-10 rounded-full bg-[#0F5A45] text-white flex items-center justify-center hover:bg-[#0B4635] transition-colors shrink-0 cursor-pointer"
             >
               {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
             </button>
@@ -190,7 +190,7 @@ export function AudioRecordingPlayer({ title, url, compact = false }: AudioRecor
                 onChange={(e) => handleSeek(Number(e.target.value))}
                 disabled={!duration}
                 aria-label="شريط التقدم الصوتي"
-                className="w-full accent-[#0F2D6B] cursor-pointer"
+                className="w-full accent-[#0F5A45] cursor-pointer"
               />
               <span className="text-[11px] font-mono text-slate-500 tabular-nums shrink-0">
                 {formatAudioTime(duration)}
@@ -200,7 +200,7 @@ export function AudioRecordingPlayer({ title, url, compact = false }: AudioRecor
             <button
               type="button"
               onClick={cycleRate}
-              className="px-2 py-1 border border-[#DDD2B5] rounded text-[11px] font-mono text-[#0B1D42] hover:bg-[#F5EFE0] shrink-0 cursor-pointer"
+              className="px-2 py-1 border border-[#DDD2B5] rounded text-[11px] font-mono text-[#082E23] hover:bg-[#F5EFE0] shrink-0 cursor-pointer"
               title="سرعة التشغيل"
             >
               {playbackRate}x
@@ -210,7 +210,7 @@ export function AudioRecordingPlayer({ title, url, compact = false }: AudioRecor
               type="button"
               onClick={toggleMute}
               aria-label={muted ? 'إلغاء كتم الصوت' : 'كتم الصوت'}
-              className="p-1.5 text-slate-600 hover:text-[#0F2D6B] shrink-0 cursor-pointer"
+              className="p-1.5 text-slate-600 hover:text-[#0F5A45] shrink-0 cursor-pointer"
             >
               {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
             </button>
@@ -231,7 +231,7 @@ export function AudioRecordingPlayer({ title, url, compact = false }: AudioRecor
                     href={audioInfo.downloadUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-medium text-[#0F2D6B] underline"
+                    className="inline-flex items-center gap-1 font-medium text-[#0F5A45] underline"
                   >
                     <span>فتح رابط الصوت</span>
                     <ExternalLink className="w-3 h-3" />
@@ -268,7 +268,7 @@ export function AudioRecordingPlayer({ title, url, compact = false }: AudioRecor
             href={audioInfo.downloadUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0F2D6B] text-white text-xs font-medium rounded-lg hover:bg-[#091E4A] shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0F5A45] text-white text-xs font-medium rounded-lg hover:bg-[#0B4635] shrink-0"
           >
             <Play className="w-3.5 h-3.5" />
             <span>تشغيل في تليجرام</span>

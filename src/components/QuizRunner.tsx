@@ -102,14 +102,14 @@ export function QuizRunner({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-[#0F2D6B] transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-[#0F5A45] transition-colors cursor-pointer"
         >
           <ArrowRight className="w-4 h-4" />
           <span>العودة إلى الاختبارات</span>
         </button>
 
         {!existingSubmission && windowState === 'open' && (
-          <div className="flex items-center gap-2 text-sm font-mono font-medium text-[#0F2D6B] tabular-nums">
+          <div className="flex items-center gap-2 text-sm font-mono font-medium text-[#0F5A45] tabular-nums">
             <Clock className="w-4 h-4 text-[#C89020]" />
             <span>الوقت المتبقي: {formatTimer(secondsLeft)}</span>
           </div>
@@ -122,7 +122,7 @@ export function QuizRunner({
           <p className="text-xs text-[#9E6B0D] font-medium">
             {quiz.lectureTitle} · درجة النجاح {quiz.passingScore}%
           </p>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#0B1D42]">{quiz.title}</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#082E23]">{quiz.title}</h1>
         </div>
         {quiz.instructions && (
           <p className="text-sm text-slate-600 leading-relaxed">{quiz.instructions}</p>
@@ -131,7 +131,7 @@ export function QuizRunner({
           <span>موعد الفتح: {formatArabicDateTime(quiz.openAt)}</span>
           <span>موعد الإغلاق: {formatArabicDateTime(quiz.closeAt)}</span>
           {windowState === 'open' && !existingSubmission && (
-            <span className="text-[#0F2D6B] font-medium">
+            <span className="text-[#0F5A45] font-medium">
               يغلق خلال {formatRemainingTime(closeMs, nowMs)}
             </span>
           )}
@@ -142,12 +142,12 @@ export function QuizRunner({
           <div className="pt-4 border-t border-[#E8DFC8] flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               {existingSubmission.score >= quiz.passingScore ? (
-                <CheckCircle2 className="w-6 h-6 text-[#0F2D6B] shrink-0" />
+                <CheckCircle2 className="w-6 h-6 text-[#0F5A45] shrink-0" />
               ) : (
                 <XCircle className="w-6 h-6 text-[#9E6B0D] shrink-0" />
               )}
               <div>
-                <p className="text-base font-bold text-[#0B1D42] tabular-nums">
+                <p className="text-base font-bold text-[#082E23] tabular-nums">
                   النتيجة النهائية: {existingSubmission.score}% ({existingSubmission.correctCount} من {existingSubmission.totalQuestions})
                 </p>
                 <p className="text-xs text-slate-600">
@@ -165,7 +165,7 @@ export function QuizRunner({
       {!existingSubmission && windowState !== 'open' ? (
         <div className="bg-white border border-[#E8DFC8] rounded-xl p-10 text-center space-y-3">
           <Lock className="w-8 h-8 text-[#C89020] mx-auto" />
-          <h2 className="text-xl font-bold text-[#0B1D42]">
+          <h2 className="text-xl font-bold text-[#082E23]">
             {windowState === 'upcoming' ? 'الاختبار لم يبدأ بعد' : 'انتهى وقت هذا الاختبار'}
           </h2>
           <p className="text-sm text-slate-600">
@@ -186,14 +186,14 @@ export function QuizRunner({
                 className="bg-white border border-[#E8DFC8] rounded-xl p-6 space-y-4"
               >
                 <div className="flex items-start justify-between gap-4">
-                  <h3 className="text-base font-semibold text-[#0B1D42] leading-relaxed">
+                  <h3 className="text-base font-semibold text-[#082E23] leading-relaxed">
                     <span className="text-[#C89020] tabular-nums ml-2">{qIdx + 1}.</span>
                     {q.prompt}
                   </h3>
                   {existingSubmission && (
                     <span
                       className={`text-xs font-medium shrink-0 inline-flex items-center gap-1 ${
-                        isCorrect ? 'text-[#0F2D6B]' : 'text-red-700'
+                        isCorrect ? 'text-[#0F5A45]' : 'text-red-700'
                       }`}
                     >
                       {isCorrect ? (
@@ -227,24 +227,24 @@ export function QuizRunner({
                         onClick={() => handleSelectOption(qIdx, optIdx)}
                         className={`w-full text-right px-4 py-3 rounded-lg border text-sm transition-colors flex items-center justify-between gap-3 ${
                           showCorrectHighlight
-                            ? 'border-[#0F2D6B] bg-[#0F2D6B]/10 text-[#0F2D6B] font-medium'
+                            ? 'border-[#0F5A45] bg-[#0F5A45]/10 text-[#0F5A45] font-medium'
                             : showWrongHighlight
                             ? 'border-red-300 bg-red-50 text-red-800'
                             : isSelected
-                            ? 'border-[#0F2D6B] bg-[#F5EFE0] text-[#0B1D42] font-medium'
-                            : 'border-[#E8DFC8] hover:border-[#C89020] hover:bg-[#FBF7EC] text-slate-700'
+                            ? 'border-[#0F5A45] bg-[#F5EFE0] text-[#082E23] font-medium'
+                            : 'border-[#E8DFC8] hover:border-[#C89020] hover:bg-[#FBF9F4] text-slate-700'
                         } ${existingSubmission ? 'cursor-default' : 'cursor-pointer'}`}
                       >
                         <span>{opt}</span>
                         <span
                           className={`w-4 h-4 rounded-full border shrink-0 flex items-center justify-center ${
                             isSelected || showCorrectHighlight
-                              ? 'border-[#0F2D6B]'
+                              ? 'border-[#0F5A45]'
                               : 'border-[#DDD2B5]'
                           }`}
                         >
                           {(isSelected || showCorrectHighlight) && (
-                            <span className="w-2 h-2 rounded-full bg-[#0F2D6B]" />
+                            <span className="w-2 h-2 rounded-full bg-[#0F5A45]" />
                           )}
                         </span>
                       </button>
@@ -267,7 +267,7 @@ export function QuizRunner({
                 type="button"
                 disabled={submitting}
                 onClick={handleSubmit}
-                className="px-6 py-3 bg-[#0F2D6B] text-white text-sm font-medium rounded-lg hover:bg-[#091E4A] disabled:opacity-60 transition-colors cursor-pointer"
+                className="px-6 py-3 bg-[#0F5A45] text-white text-sm font-medium rounded-lg hover:bg-[#0B4635] disabled:opacity-60 transition-colors cursor-pointer"
               >
                 {submitting ? 'جارٍ التصحيح والحفظ...' : 'تسليم إجابات الاختبار'}
               </button>

@@ -107,7 +107,7 @@ export function AccountSettingsModal({
     } catch (err: unknown) {
       const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
       if (msg.includes('permission')) {
-        setErrorMsg('تعذر التحديث بسبب اختلاف قواعد الأمان المنشورة في Firebase Console.');
+        setErrorMsg('تعذر حفظ التعديلات حالياً. يرجى المحاولة بعد قليل أو التواصل مع إدارة الأكاديمية.');
       } else {
         setErrorMsg('تعذر تحديث بيانات الحساب. حاول مرة أخرى.');
       }
@@ -152,7 +152,7 @@ export function AccountSettingsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#0B1D42]/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#082E23]/60 backdrop-blur-xs flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label="إعدادات الحساب"
@@ -162,7 +162,7 @@ export function AccountSettingsModal({
           <div className="flex items-center gap-2.5">
             <UserCog className="w-5 h-5 text-[#C89020]" />
             <div>
-              <h2 className="text-lg font-bold text-[#0B1D42]">إعدادات الحساب وكلمة المرور</h2>
+              <h2 className="text-lg font-bold text-[#082E23]">إعدادات الحساب وكلمة المرور</h2>
               <p className="text-xs text-slate-500 font-mono" dir="ltr">
                 {user.email}
               </p>
@@ -171,7 +171,7 @@ export function AccountSettingsModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 border border-[#E8DFC8] rounded-lg text-slate-500 hover:text-[#0B1D42] hover:bg-[#F5EFE0] cursor-pointer"
+            className="p-2 border border-[#E8DFC8] rounded-lg text-slate-500 hover:text-[#082E23] hover:bg-[#F5EFE0] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -183,7 +183,7 @@ export function AccountSettingsModal({
           </p>
         )}
         {successMsg && (
-          <p className="text-xs text-[#0F2D6B] bg-[#F5EFE0] border border-[#D49B28]/50 rounded-lg p-3 leading-relaxed font-medium">
+          <p className="text-xs text-[#0F5A45] bg-[#F5EFE0] border border-[#C89020]/50 rounded-lg p-3 leading-relaxed font-medium">
             {successMsg}
           </p>
         )}
@@ -207,7 +207,7 @@ export function AccountSettingsModal({
                 type="text"
                 value={studentProfile.cohortName}
                 disabled
-                className="w-full px-3.5 py-2 border border-[#E8DFC8] bg-[#FBF7EC] text-slate-600 rounded-lg text-sm"
+                className="w-full px-3.5 py-2 border border-[#E8DFC8] bg-[#FBF9F4] text-slate-600 rounded-lg text-sm"
               />
             </div>
 
@@ -256,7 +256,7 @@ export function AccountSettingsModal({
             <button
               type="submit"
               disabled={busy}
-              className="w-full py-2.5 px-5 bg-[#0F2D6B] text-white text-sm font-medium rounded-lg hover:bg-[#091E4A] disabled:opacity-60 cursor-pointer"
+              className="w-full py-2.5 px-5 bg-[#0F5A45] text-white text-sm font-medium rounded-lg hover:bg-[#0B4635] disabled:opacity-60 cursor-pointer"
             >
               {busy ? 'جارٍ الحفظ...' : 'حفظ بيانات الطالب'}
             </button>
@@ -268,7 +268,7 @@ export function AccountSettingsModal({
             onSubmit={handleSaveAdminPass}
             className={`space-y-4 ${studentProfile ? 'pt-5 border-t border-[#E8DFC8]' : ''}`}
           >
-            <div className="flex items-center gap-2 text-sm font-bold text-[#0B1D42]">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#082E23]">
               <ShieldCheck className="w-4 h-4 text-[#C89020]" />
               <span>تغيير كلمة مرور المشرف الخاصة بهذا البريد</span>
             </div>
@@ -301,7 +301,7 @@ export function AccountSettingsModal({
             <button
               type="submit"
               disabled={busy}
-              className="w-full py-2.5 px-5 border border-[#0F2D6B] text-[#0F2D6B] text-sm font-medium rounded-lg hover:bg-[#0F2D6B]/5 disabled:opacity-60 cursor-pointer"
+              className="w-full py-2.5 px-5 border border-[#0F5A45] text-[#0F5A45] text-sm font-medium rounded-lg hover:bg-[#0F5A45]/5 disabled:opacity-60 cursor-pointer"
             >
               تحديث كلمة مرور المشرف
             </button>

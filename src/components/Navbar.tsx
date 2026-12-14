@@ -24,7 +24,7 @@ export function Navbar({
   onAuthAction,
 }: NavbarProps) {
   const showAdminTab = isAuthenticated && isAdmin && adminUnlocked;
-  const showStudentNav = isAuthenticated && (hasProfile || showAdminTab);
+  const showStudentLinks = isAuthenticated && (hasProfile || showAdminTab);
 
   return (
     <header className="sticky top-0 z-30 bg-[#FFFDF8]/95 backdrop-blur-sm border-b border-[#E8DFC8]">
@@ -33,78 +33,74 @@ export function Navbar({
         <button
           type="button"
           onClick={() => onNavigate(showAdminTab && !hasProfile ? 'admin' : 'lectures')}
-          className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer hover:opacity-85 transition-opacity"
+          className="inline-flex items-center gap-3 whitespace-nowrap shrink-0 cursor-pointer hover:opacity-85 transition-opacity"
         >
           <img
-            src="/favicon.svg"
-            alt="شعار أكاديمية زلفي"
-            className="w-8 h-8 rounded-lg shrink-0"
+            src="/assets/aistudio/Emerald_and_Gold_Islamic_Academy_Emblem_8f65a89c.png"
+            alt="شعار أكاديمية زلفي للعلم الشرعي"
+            className="w-10 h-10 rounded-lg object-cover border border-[#E8DFC8] bg-[#FBF9F4] shrink-0"
           />
-          <span className="font-scholarly text-2xl font-bold text-[#0F2D6B]">
+          <span className="font-scholarly text-2xl font-bold text-[#0F5A45]">
             أكاديمية زلفي
           </span>
         </button>
 
-        {/* Zone 2: 4-5 single-line nav links */}
+        {/* Zone 2: Single-line nav links */}
         <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
-          {showStudentNav ? (
+          {showStudentLinks ? (
             <>
-              {hasProfile && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('lectures')}
-                    className={`py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 ${
-                      activeSection === 'lectures'
-                        ? 'text-[#0F2D6B] border-[#C89020] font-semibold'
-                        : 'border-transparent hover:text-[#0F2D6B]'
-                    }`}
-                  >
-                    المحاضرات
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('quizzes')}
-                    className={`py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 ${
-                      activeSection === 'quizzes'
-                        ? 'text-[#0F2D6B] border-[#C89020] font-semibold'
-                        : 'border-transparent hover:text-[#0F2D6B]'
-                    }`}
-                  >
-                    الاختبارات
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('materials')}
-                    className={`py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 ${
-                      activeSection === 'materials'
-                        ? 'text-[#0F2D6B] border-[#C89020] font-semibold'
-                        : 'border-transparent hover:text-[#0F2D6B]'
-                    }`}
-                  >
-                    الماتيريال
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('grades')}
-                    className={`py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 ${
-                      activeSection === 'grades'
-                        ? 'text-[#0F2D6B] border-[#C89020] font-semibold'
-                        : 'border-transparent hover:text-[#0F2D6B]'
-                    }`}
-                  >
-                    نتائجي
-                  </button>
-                </>
-              )}
+              <button
+                type="button"
+                onClick={() => onNavigate('lectures')}
+                className={`py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 ${
+                  activeSection === 'lectures'
+                    ? 'text-[#0F5A45] border-[#C89020] font-semibold'
+                    : 'border-transparent hover:text-[#0F5A45]'
+                }`}
+              >
+                المحاضرات
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('quizzes')}
+                className={`py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 ${
+                  activeSection === 'quizzes'
+                    ? 'text-[#0F5A45] border-[#C89020] font-semibold'
+                    : 'border-transparent hover:text-[#0F5A45]'
+                }`}
+              >
+                الاختبارات
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('materials')}
+                className={`py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 ${
+                  activeSection === 'materials'
+                    ? 'text-[#0F5A45] border-[#C89020] font-semibold'
+                    : 'border-transparent hover:text-[#0F5A45]'
+                }`}
+              >
+                الماتيريال
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('grades')}
+                className={`py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 ${
+                  activeSection === 'grades'
+                    ? 'text-[#0F5A45] border-[#C89020] font-semibold'
+                    : 'border-transparent hover:text-[#0F5A45]'
+                }`}
+              >
+                نتائجي
+              </button>
               {showAdminTab && (
                 <button
                   type="button"
                   onClick={() => onNavigate('admin')}
                   className={`py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 ${
                     activeSection === 'admin'
-                      ? 'text-[#0F2D6B] border-[#C89020] font-semibold'
-                      : 'border-transparent hover:text-[#0F2D6B]'
+                      ? 'text-[#0F5A45] border-[#C89020] font-semibold'
+                      : 'border-transparent hover:text-[#0F5A45]'
                   }`}
                 >
                   إدارة الأكاديمية
@@ -113,17 +109,17 @@ export function Navbar({
             </>
           ) : (
             <>
-              <a href="#curriculum-overview" className="hover:text-[#0F2D6B] transition-colors whitespace-nowrap shrink-0">
+              <a href="#curriculum-overview" className="hover:text-[#0F5A45] transition-colors whitespace-nowrap shrink-0">
                 المسارات العلمية
               </a>
-              <a href="#schedule-system" className="hover:text-[#0F2D6B] transition-colors whitespace-nowrap shrink-0">
+              <a href="#schedule-system" className="hover:text-[#0F5A45] transition-colors whitespace-nowrap shrink-0">
                 نظام المحاضرات
               </a>
-              <a href="#quiz-system" className="hover:text-[#0F2D6B] transition-colors whitespace-nowrap shrink-0">
+              <a href="#quiz-system" className="hover:text-[#0F5A45] transition-colors whitespace-nowrap shrink-0">
                 الاختبارات الدورية
               </a>
-              <a href="#login-gate" className="hover:text-[#0F2D6B] transition-colors whitespace-nowrap shrink-0">
-                بوابة الطالب
+              <a href="#login-gate" className="hover:text-[#0F5A45] transition-colors whitespace-nowrap shrink-0">
+                بوابة الدخول
               </a>
             </>
           )}
@@ -131,11 +127,11 @@ export function Navbar({
 
         {/* Zone 3: Account settings (when unlocked) + primary auth button */}
         <div className="flex items-center gap-2 shrink-0">
-          {showStudentNav && onOpenAccount && (
+          {showStudentLinks && onOpenAccount && (
             <button
               type="button"
               onClick={onOpenAccount}
-              className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#E8DFC8] bg-white text-[#0B1D42] text-xs sm:text-sm font-medium rounded-lg hover:bg-[#F5EFE0] whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#E8DFC8] bg-white text-[#082E23] text-xs sm:text-sm font-medium rounded-lg hover:bg-[#F5EFE0] whitespace-nowrap shrink-0 cursor-pointer"
               title="تعديل بيانات الحساب وكلمة المرور"
             >
               <UserCog className="w-4 h-4 text-[#C89020]" />
@@ -148,8 +144,8 @@ export function Navbar({
             onClick={onAuthAction}
             className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               isAuthenticated
-                ? 'bg-[#F5EFE0] text-[#0B1D42] hover:bg-[#ECE2CA]'
-                : 'bg-[#0F2D6B] text-white hover:bg-[#091E4A]'
+                ? 'bg-[#F5EFE0] text-[#082E23] hover:bg-[#ECE2CA]'
+                : 'bg-[#0F5A45] text-white hover:bg-[#0B4635]'
             }`}
           >
             {isAuthenticated ? (
@@ -160,62 +156,58 @@ export function Navbar({
             ) : (
               <>
                 <LogIn className="w-4 h-4" />
-                <span>دخول الطلبة</span>
+                <span>تسجيل الدخول</span>
               </>
             )}
           </button>
         </div>
       </div>
 
-      {/* Compact mobile navigation row for authenticated students */}
-      {showStudentNav && (
+      {/* Compact mobile navigation row for authenticated students & supervisors */}
+      {showStudentLinks && (
         <div className="md:hidden border-t border-[#EFE8D5] px-4 py-2 flex items-center gap-4 overflow-x-auto text-xs font-medium">
-          {hasProfile && (
-            <>
-              <button
-                type="button"
-                onClick={() => onNavigate('lectures')}
-                className={`whitespace-nowrap shrink-0 py-1 ${
-                  activeSection === 'lectures' ? 'text-[#0F2D6B] font-bold' : 'text-slate-600'
-                }`}
-              >
-                المحاضرات
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('quizzes')}
-                className={`whitespace-nowrap shrink-0 py-1 ${
-                  activeSection === 'quizzes' ? 'text-[#0F2D6B] font-bold' : 'text-slate-600'
-                }`}
-              >
-                الاختبارات
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('materials')}
-                className={`whitespace-nowrap shrink-0 py-1 ${
-                  activeSection === 'materials' ? 'text-[#0F2D6B] font-bold' : 'text-slate-600'
-                }`}
-              >
-                الماتيريال
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('grades')}
-                className={`whitespace-nowrap shrink-0 py-1 ${
-                  activeSection === 'grades' ? 'text-[#0F2D6B] font-bold' : 'text-slate-600'
-                }`}
-              >
-                نتائجي
-              </button>
-            </>
-          )}
+          <button
+            type="button"
+            onClick={() => onNavigate('lectures')}
+            className={`whitespace-nowrap shrink-0 py-1 ${
+              activeSection === 'lectures' ? 'text-[#0F5A45] font-bold' : 'text-slate-600'
+            }`}
+          >
+            المحاضرات
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('quizzes')}
+            className={`whitespace-nowrap shrink-0 py-1 ${
+              activeSection === 'quizzes' ? 'text-[#0F5A45] font-bold' : 'text-slate-600'
+            }`}
+          >
+            الاختبارات
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('materials')}
+            className={`whitespace-nowrap shrink-0 py-1 ${
+              activeSection === 'materials' ? 'text-[#0F5A45] font-bold' : 'text-slate-600'
+            }`}
+          >
+            الماتيريال
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('grades')}
+            className={`whitespace-nowrap shrink-0 py-1 ${
+              activeSection === 'grades' ? 'text-[#0F5A45] font-bold' : 'text-slate-600'
+            }`}
+          >
+            نتائجي
+          </button>
           {showAdminTab && (
             <button
               type="button"
               onClick={() => onNavigate('admin')}
               className={`whitespace-nowrap shrink-0 py-1 ${
-                activeSection === 'admin' ? 'text-[#0F2D6B] font-bold' : 'text-slate-600'
+                activeSection === 'admin' ? 'text-[#0F5A45] font-bold' : 'text-slate-600'
               }`}
             >
               إدارة الأكاديمية
@@ -226,4 +218,3 @@ export function Navbar({
     </header>
   );
 }
-

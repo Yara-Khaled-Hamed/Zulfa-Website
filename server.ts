@@ -1,3 +1,4 @@
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import express, { type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -204,9 +205,186 @@ async function resolveTelegramPost(rawUrl: string): Promise<ResolvedTelegramMedi
   return payload;
 }
 
+interface ChatHistoryTurn {
+  role: 'user' | 'model';
+  text: string;
+}
+
+interface ChatContextInput {
+  cohortName?: string;
+  studentName?: string;
+  roleLabel?: string;
+  availableSubjects?: string[];
+  upcomingSummary?: string;
+}
+
+function getGeminiClient(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    return null;
+  }
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+}
+
+function sanitizeShortText(value: unknown, maxLen: number): string {
+  if (typeof value !== 'string') return '';
+  return value.trim().slice(0, maxLen);
+}
+
+function buildAcademySystemInstruction(ctx?: ChatContextInput): string {
+  const baseLines = [
+    'أنت المساعد التعليمي الرسمي لمنصة "أكاديمية زلفي للعلوم الشرعية".',
+    'مهمتك الإجابة عن أسئلة الطلبة والمشرفين بلغة عربية فصيحة واضحة ومختصرة وبأدب رفيع.',
+    '',
+    'التعريف الرسمي بالأكاديمية:',
+    '- زلفي هي أكاديمية للعلوم الشرعية تسعى لتعليم ما لا يسع المسلم جهله بطريقة ميسّرة جداً بفضل الله تعالى.',
+    '- الدراسة بالأكاديمية مجانية بالكامل.',
+    '- مدة الدراسة: عامان، وتُدرّس المواد بتدرّج مناسب وموزّع على مستويات الدراسة وليس جملة واحدة.',
+    '- المستوى التمهيدي: يتضمن منهجاً مجمّعاً لأحكام تخص أموراً متداولة في غاية الأهمية نتعامل بها كثيراً في حياتنا اليومية ويجهل حكمها كثير من الناس.',
+    '',
+    'جدول محاضرات المستوى التمهيدي (ترسل المحاضرات في تمام الساعة 8:00 مساءً):',
+    '- يوم السبت: مادة الفقه.',
+    '- يوم الأحد: مادة العقيدة.',
+    '- يوم الاثنين: مادة الحديث.',
+    '- يوم الثلاثاء: مادة التزكية.',
+    '',
+    'جدول اختبارات المستوى التمهيدي (ترسل الاختبارات في تمام الساعة 8:00 مساءً):',
+    '- يوم الأربعاء: اختبار مادة الفقه.',
+    '- يوم الخميس: اختبار مادة العقيدة.',
+    '- يوم الجمعة: اختبار مادتي الحديث والتزكية معاً.',
+    '- تنبيه مهم: مادتا الحديث والتزكية يكونان في اختبار واحد، يشمل هذا الاختبار أسئلة على المحاضرة الخاصة بكلٍ من المادتين. وأيام الجداول ثابتة طوال فترة المستوى إن شاء الله.',
+    '',
+    'المواد التي يتم دراستها بالأكاديمية (موزعة بتدرج على مستويات العامين):',
+    'الأربعون النووية، العقيدة (كتاب 200 سؤال وجواب في العقيدة)، أصول الفقه، شبهات وردود، علوم قرآن، التزكية (شروحات من كتاب حلية طالب العلم)، مدخل لأصول الفقه وقواعده، تفسير، أصول دعوة، نحو، مادة المنهج، المنظومة البيقونية (بالإضافة لمنهج المستوى التمهيدي المجمع في الفقه والعقيدة والحديث والتزكية).',
+    '',
+    'نظام المنصة والحسابات:',
+    '- تنزل المحاضرات (الصوتية أو المرئية) مع الماتيريال والملخصات وتُشغَّل داخل المنصة مباشرة وفق الموعد المجدول.',
+    '- تُفتح الاختبارات في مواعيدها المحددة مع تصحيح فوري وحفظ للدرجات في تبويب «نتائجي».',
+    '- الدخول مقتصر على الطلبة والمشرفين المسجلين لدى إدارة الأكاديمية فقط (عبر Google أو البريد وكلمة المرور). الطلبة المضافون مسبقاً يدخلون أول مرة بكلمة المرور الافتراضية ثم يعيّنون كلمة مرور شخصية، ويمكنهم تعديل الاسم وكلمة المرور لاحقاً من زر «حسابي» في الشريط العلوي.',
+    '',
+    'ضوابط الإجابة:',
+    '- التزم بالدقة والوضوح والإيجاز (فقرة قصيرة أو نقاط مرتبة عند الحاجة).',
+    '- التزم حرفياً بمعلومات الأكاديمية والجدول المذكور أعلاه ولا تخترع مواعيد إضافية أو درجات غير موجودة في سياق الجلسة.',
+    '- إذا سُئلت عن مسألة فقهية أو عقدية تفصيلية أو فتوى خاصة، وجّه الطالب بلطف لمراجعة محاضرة المادة المختصة أو الرجوع إلى مشرف الدفعة أو الشيخ المحاضر.',
+    '- إذا واجه الطالب مشكلة إدارية (مثل عدم إدراج بريده، أو إيقاف الحساب، أو تغيير الدفعة)، وجّهه للتواصل مع إدارة الأكاديمية أو مشرف دفعته.',
+  ];
+
+  if (ctx) {
+    const contextDetails: string[] = [];
+    const studentName = sanitizeShortText(ctx.studentName, 80);
+    const roleLabel = sanitizeShortText(ctx.roleLabel, 40);
+    const cohortName = sanitizeShortText(ctx.cohortName, 120);
+    const subjects = Array.isArray(ctx.availableSubjects)
+      ? ctx.availableSubjects
+          .map((s) => sanitizeShortText(s, 40))
+          .filter(Boolean)
+          .slice(0, 6)
+      : [];
+    const upcomingSummary = sanitizeShortText(ctx.upcomingSummary, 600);
+
+    if (studentName) contextDetails.push(`- اسم المستخدم الحالي: ${studentName}`);
+    if (roleLabel) contextDetails.push(`- الصفة: ${roleLabel}`);
+    if (cohortName) contextDetails.push(`- الدفعة الحالية: ${cohortName}`);
+    if (subjects.length > 0) contextDetails.push(`- المواد المتاحة حالياً: ${subjects.join('، ')}`);
+    if (upcomingSummary) contextDetails.push(`- ملخص الحالة الدراسية الحالية: ${upcomingSummary}`);
+
+    if (contextDetails.length > 0) {
+      baseLines.push('', 'سياق الجلسة الحالية (للاستعانة به عند سؤال الطالب):', ...contextDetails);
+    }
+  }
+
+  return baseLines.join('\n');
+}
+
 async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
+  app.use(express.json({ limit: '64kb' }));
+
+  app.post('/api/chat', async (req: Request, res: Response) => {
+    const body = (req.body || {}) as {
+      message?: unknown;
+      history?: unknown;
+      context?: ChatContextInput;
+    };
+
+    const userMessage = sanitizeShortText(body.message, 1500);
+    if (!userMessage) {
+      res.status(400).json({ error: 'يرجى كتابة سؤالك قبل الإرسال.' });
+      return;
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'خدمة المساعد الذكي غير مفعلة حالياً. يمكنك التواصل مع مشرف الدفعة أو إدارة الأكاديمية.',
+      });
+      return;
+    }
+
+    const safeHistory: ChatHistoryTurn[] = [];
+    if (Array.isArray(body.history)) {
+      for (const item of body.history.slice(-10)) {
+        if (!item || typeof item !== 'object') continue;
+        const turn = item as { role?: unknown; text?: unknown };
+        const role = turn.role === 'model' ? 'model' : turn.role === 'user' ? 'user' : null;
+        const text = sanitizeShortText(turn.text, 1500);
+        if (role && text) {
+          safeHistory.push({ role, text });
+        }
+      }
+    }
+
+    const contents = [
+      ...safeHistory.map((turn) => ({
+        role: turn.role,
+        parts: [{ text: turn.text }],
+      })),
+      {
+        role: 'user',
+        parts: [{ text: userMessage }],
+      },
+    ];
+
+    try {
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents,
+        config: {
+          systemInstruction: buildAcademySystemInstruction(body.context),
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        },
+      });
+
+      const reply = (response.text || '').trim();
+      if (!reply) {
+        res.status(502).json({
+          error: 'تعذر تجهيز رد مناسب في الوقت الحالي. يرجى إعادة المحاولة بصياغة أخرى.',
+        });
+        return;
+      }
+
+      res.json({ reply });
+    } catch (err: unknown) {
+      const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+      if (msg.includes('429') || msg.includes('resource_exhausted') || msg.includes('quota')) {
+        res.status(429).json({
+          error: 'المساعد مشغول حالياً لكثرة الاستفسارات. يرجى المحاولة بعد قليل.',
+        });
+        return;
+      }
+      res.status(502).json({
+        error: 'تعذر الاتصال بالمساعد الذكي حالياً. يرجى المحاولة لاحقاً.',
+      });
+    }
+  });
 
   app.get('/api/telegram/resolve', async (req: Request, res: Response) => {
     const rawUrl = typeof req.query.url === 'string' ? req.query.url : '';

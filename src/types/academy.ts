@@ -1,10 +1,20 @@
 import type { Timestamp } from 'firebase/firestore';
 
 export const SUBJECT_OPTIONS = [
-  'العقيدة',
   'الفقه',
-  'التزكية',
+  'العقيدة',
   'الحديث',
+  'التزكية',
+  'الأربعون النووية',
+  'علوم القرآن',
+  'التفسير',
+  'أصول الفقه',
+  'مدخل لأصول الفقه وقواعده',
+  'النحو',
+  'المنظومة البيقونية',
+  'أصول الدعوة',
+  'شبهات وردود',
+  'مادة المنهج',
 ] as const;
 
 export type SubjectName = (typeof SUBJECT_OPTIONS)[number];

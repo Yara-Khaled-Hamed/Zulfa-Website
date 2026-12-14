@@ -12,31 +12,37 @@ import {
   type User,
 } from 'firebase/auth';
 import {
+  AlertCircle,
   BookOpen,
   CalendarClock,
   CheckCircle2,
-  Copy,
-  ExternalLink,
+  Clock,
   FileText,
+  GraduationCap,
   KeyRound,
   Lock,
+  LogOut,
   Mail,
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
-import firestoreRulesText from '../../firestore.rules?raw';
-import { auth, firebaseProjectId, googleProvider, sha256Hex } from '../lib/firebase';
+import { auth, googleProvider, sha256Hex } from '../lib/firebase';
+import {
+  ACADEMY_CURRICULUM_SUBJECTS,
+  ACADEMY_INFO,
+  INTRO_LECTURES_SCHEDULE,
+  INTRO_QUIZZES_SCHEDULE,
+} from '../lib/academyInfo';
 import {
   createOrUpdateStudentProfile,
   markPreEnrolledClaimed,
   saveAdminOwnPassword,
   updateStudentOwnAccount,
 } from '../lib/academyService';
-import type { Cohort, PreEnrolledStudent, StudentProfile } from '../types/academy';
+import type { PreEnrolledStudent, StudentProfile } from '../types/academy';
 
 interface AuthPortalProps {
   user: User | null;
-  cohorts: Cohort[];
   existingProfile: StudentProfile | null;
   pinUnlocked: boolean;
   isAdmin: boolean;
@@ -46,11 +52,11 @@ interface AuthPortalProps {
   onPinUnlocked: () => void;
   onProfileSaved: (profile: StudentProfile) => void;
   onAdminUnlocked: (newHash?: string) => void;
+  onSignOut: () => void;
 }
 
 export function AuthPortal({
   user,
-  cohorts,
   existingProfile,
   pinUnlocked,
   isAdmin,
@@ -60,142 +66,66 @@ export function AuthPortal({
   onPinUnlocked,
   onProfileSaved,
   onAdminUnlocked,
+  onSignOut,
 }: AuthPortalProps) {
   const [authMode, setAuthMode] = useState<'google' | 'password'>('google');
-  const [passwordFlow, setPasswordFlow] = useState<'login' | 'register'>('login');
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [errorCode, setErrorCode] = useState('');
+  const [showPopupRetry, setShowPopupRetry] = useState(false);
   const [infoMsg, setInfoMsg] = useState('');
-  const [copiedHost, setCopiedHost] = useState(false);
-  const [copiedRules, setCopiedRules] = useState(false);
 
-  const firebaseProvidersUrl = `https://console.firebase.google.com/project/${firebaseProjectId}/authentication/providers`;
-  const firebaseSettingsUrl = `https://console.firebase.google.com/project/${firebaseProjectId}/authentication/settings`;
-  const firebaseRulesUrl = `https://console.firebase.google.com/project/${firebaseProjectId}/firestore/rules`;
-  const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
   const isInIframe = typeof window !== 'undefined' && window.self !== window.top;
 
-  const handleCopyHost = async () => {
-    if (!currentHost || !navigator.clipboard) return;
-    try {
-      await navigator.clipboard.writeText(currentHost);
-      setCopiedHost(true);
-      window.setTimeout(() => setCopiedHost(false), 2500);
-    } catch {
-      // Fallback: text stays selectable inside the UI box
-    }
-  };
-
-  const handleCopyRules = async () => {
-    if (!navigator.clipboard) return;
-    try {
-      await navigator.clipboard.writeText(firestoreRulesText);
-      setCopiedRules(true);
-      window.setTimeout(() => setCopiedRules(false), 3000);
-    } catch {
-      // Fallback: ignore if clipboard is blocked
-    }
-  };
-
-  const classifyFirestoreFailure = (err: unknown, fallbackMsg: string, isAdminAction = false) => {
+  const classifyOperationFailure = (err: unknown, fallbackMsg: string) => {
     const rawMsg = (err instanceof Error ? err.message : String(err)).toLowerCase();
     if (
       rawMsg.includes('missing or insufficient permissions') ||
       rawMsg.includes('permission-denied') ||
       rawMsg.includes('permission_denied')
     ) {
-      return {
-        code: 'rules-mismatch',
-        message: isAdminAction
-          ? 'تعذر حفظ كلمة مرور المشرف لأن قواعد الأمان المنشورة في Firebase Console تحتاج تحديثاً بنسخة firestore.rules الحالية.'
-          : 'رفضت قاعدة بيانات Firebase هذه العملية بسبب اختلاف قواعد الأمان المنشورة في Firebase Console (firestore.rules).',
-      };
+      return 'تعذر إتمام الطلب بهذا الحساب حالياً. يرجى التأكد من إدراج الحساب لدى إدارة الأكاديمية أو المحاولة لاحقاً.';
     }
     if (rawMsg.includes('the client is offline') || rawMsg.includes('unavailable')) {
-      return {
-        code: 'offline',
-        message: 'تعذر الاتصال بقاعدة البيانات حالياً. تحقق من اتصال الإنترنت وأعد المحاولة.',
-      };
+      return 'تعذر الاتصال بالمنصة حالياً. يرجى التحقق من اتصال الإنترنت وإعادة المحاولة.';
     }
-    return { code: '', message: fallbackMsg };
+    return fallbackMsg;
   };
 
-  const renderRulesHelper = () => (
-    <div className="pt-2.5 border-t border-red-200/80 space-y-2 text-xs text-red-900">
-      <p className="font-medium">
-        لحل المشكلة فوراً: انسخ قواعد الأمان المحدثة، ثم افتح Firebase Rules وحدّد النص القديم بـ Ctrl+A والصق الجديد بـ Ctrl+V واضغط Publish:
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={handleCopyRules}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-red-300 text-red-900 rounded-md font-medium hover:bg-red-100/60 cursor-pointer"
-        >
-          <Copy className="w-3.5 h-3.5" />
-          <span>{copiedRules ? 'تم نسخ القواعد! الصقها الآن' : 'نسخ كود القواعد (firestore.rules)'}</span>
-        </button>
-        <a
-          href={firebaseRulesUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-900 text-white rounded-md font-medium hover:bg-red-800"
-        >
-          <span>فتح Firebase Firestore Rules</span>
-          <ExternalLink className="w-3.5 h-3.5" />
-        </a>
-      </div>
-    </div>
-  );
-
-  // Onboarding / Cohort Enrollment State
+  // Pre-enrolled / Mandatory Password Change State
   const [fullName, setFullName] = useState(user?.displayName || preEnrolled?.fullName || '');
-  const [selectedCohortId, setSelectedCohortId] = useState(
-    preEnrolled?.cohortId || cohorts[0]?.id || ''
-  );
-  const [cohortCode, setCohortCode] = useState('');
-  const [personalPin, setPersonalPin] = useState('');
-
-  // Returning PIN Lock State
   const [unlockPin, setUnlockPin] = useState('');
-
-  // Admin Password Gate State
   const [adminPinInput, setAdminPinInput] = useState('');
   const [adminPinConfirm, setAdminPinConfirm] = useState('');
-
-  // Pre-enrolled / Mandatory Password Change State
   const [defaultPinVerify, setDefaultPinVerify] = useState('123456');
   const [newPersonalPass, setNewPersonalPass] = useState('');
   const [confirmPersonalPass, setConfirmPersonalPass] = useState('');
 
   const handleGoogleSignIn = async () => {
     setErrorMsg('');
-    setErrorCode('');
+    setShowPopupRetry(false);
     setInfoMsg('');
     setBusy(true);
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err: unknown) {
-      const code = (err as { code?: string })?.code || 'unknown';
-      setErrorCode(code);
+      const code = (err as { code?: string })?.code || '';
       if (code === 'auth/popup-closed-by-user') {
-        setErrorMsg('تم إغلاق نافذة تسجيل الدخول قبل إتمام العملية.');
-      } else if (code === 'auth/unauthorized-domain') {
-        setErrorMsg(
-          `هذا النطاق (${currentHost}) غير مضاف بعد في قائمة النطاقات المصرح بها (Authorized domains) في Firebase Auth.`
-        );
+        setErrorMsg('تم إغلاق نافذة تسجيل الدخول قبل إتمام العملية. يمكنك المحاولة مرة أخرى.');
       } else if (code === 'auth/popup-blocked' || code === 'auth/cancelled-popup-request') {
+        setShowPopupRetry(!isInIframe);
         setErrorMsg(
-          'حظر المتصفح النافذة المنبثقة لتسجيل الدخول. يمكنك السماح بالنوافذ المنبثقة لهذا الموقع أو استخدام خيار الدخول البديل أدناه.'
+          'حظر المتصفح نافذة تسجيل الدخول المنبثقة. يمكنك السماح بالنوافذ المنبثقة أو تسجيل الدخول عبر البريد الإلكتروني وكلمة المرور.'
         );
-      } else if (code === 'auth/operation-not-allowed') {
-        setErrorMsg('تسجيل الدخول بحساب Google غير مفعّل في لوحة Firebase Authentication.');
+      } else if (code === 'auth/unauthorized-domain' || code === 'auth/operation-not-allowed') {
+        setErrorMsg(
+          'الدخول السريع عبر Google غير متاح على هذا الرابط حالياً. يمكنك الدخول باستخدام البريد الإلكتروني وكلمة المرور.'
+        );
       } else if (code === 'auth/network-request-failed') {
-        setErrorMsg('تعذر الاتصال بخدمة المصادقة. تأكد من الاتصال بالإنترنت وعدم حظر نطاقات Google أو Firebase.');
+        setErrorMsg('تعذر الاتصال بالخدمة حالياً. يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى.');
       } else {
-        setErrorMsg(`تعذر تسجيل الدخول عبر Google (رمز الخطأ: ${code}).`);
+        setErrorMsg('تعذر إتمام تسجيل الدخول عبر Google حالياً. يرجى المحاولة مرة أخرى أو استخدام البريد وكلمة المرور.');
       }
     } finally {
       setBusy(false);
@@ -204,20 +134,12 @@ export function AuthPortal({
 
   const handleGoogleRedirectFallback = async () => {
     setErrorMsg('');
-    setErrorCode('');
+    setShowPopupRetry(false);
     setBusy(true);
     try {
       await signInWithRedirect(auth, googleProvider);
-    } catch (err: unknown) {
-      const code = (err as { code?: string })?.code || 'unknown';
-      setErrorCode(code);
-      if (code === 'auth/unauthorized-domain') {
-        setErrorMsg(
-          `هذا النطاق (${currentHost}) غير مضاف بعد في قائمة النطاقات المصرح بها (Authorized domains) في Firebase Auth.`
-        );
-      } else {
-        setErrorMsg(`تعذر تسجيل الدخول عبر إعادة التوجيه (رمز الخطأ: ${code}).`);
-      }
+    } catch {
+      setErrorMsg('تعذر إتمام تسجيل الدخول حالياً. يرجى المحاولة باستخدام البريد وكلمة المرور.');
       setBusy(false);
     }
   };
@@ -225,63 +147,59 @@ export function AuthPortal({
   const handleEmailPasswordSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
-    setErrorCode('');
+    setShowPopupRetry(false);
     setInfoMsg('');
     const trimmedEmail = emailInput.trim();
     if (!trimmedEmail || !passwordInput) {
-      setErrorMsg('يرجى إدخال البريد الإلكتروني (Gmail) والرقم السري.');
+      setErrorMsg('يرجى إدخال البريد الإلكتروني وكلمة المرور.');
       return;
     }
     setBusy(true);
     try {
-      if (passwordFlow === 'register') {
-        const cred = await createUserWithEmailAndPassword(auth, trimmedEmail, passwordInput);
-        await sendEmailVerification(cred.user);
-        setInfoMsg(
-          'تم إنشاء الحساب وإرسال رابط تفعيل إلى بريدك الإلكتروني. يرجى تأكيد البريد ثم الضغط على تحديث الحالة.'
-        );
-      } else {
-        try {
-          await signInWithEmailAndPassword(auth, trimmedEmail, passwordInput);
-        } catch (loginErr: unknown) {
-          const loginCode = (loginErr as { code?: string })?.code || 'unknown';
-          if (
-            (loginCode === 'auth/invalid-credential' || loginCode === 'auth/user-not-found') &&
-            passwordInput.trim() === '123456'
-          ) {
-            try {
-              const cred = await createUserWithEmailAndPassword(auth, trimmedEmail, '123456');
-              await sendEmailVerification(cred.user);
-              setInfoMsg(
-                'تم تجهيز حسابك المبدئي بكلمة المرور الافتراضية (123456) وإرسال رابط تفعيل إلى بريدك الإلكتروني. بعد تأكيد البريد أو الدخول بحساب Google سيُطلب منك تغيير كلمة المرور فوراً.'
-              );
-              return;
-            } catch (createErr: unknown) {
-              const createCode = (createErr as { code?: string })?.code || 'unknown';
-              if (createCode === 'auth/email-already-in-use') {
-                throw loginErr;
-              }
-              throw createErr;
+      try {
+        await signInWithEmailAndPassword(auth, trimmedEmail, passwordInput);
+      } catch (loginErr: unknown) {
+        const loginCode = (loginErr as { code?: string })?.code || '';
+        // First-time login for pre-enrolled Excel roster students using default 123456 password
+        if (
+          (loginCode === 'auth/invalid-credential' || loginCode === 'auth/user-not-found') &&
+          passwordInput.trim() === '123456'
+        ) {
+          try {
+            const cred = await createUserWithEmailAndPassword(auth, trimmedEmail, '123456');
+            await sendEmailVerification(cred.user);
+            setInfoMsg(
+              'تم إرسال رابط تأكيد إلى بريدك الإلكتروني لإتمام الدخول الأول. افتح الرسالة واضغط على رابط التفعيل ثم عد للضغط على متابعة الدخول.'
+            );
+            return;
+          } catch (createErr: unknown) {
+            const createCode = (createErr as { code?: string })?.code || '';
+            if (createCode === 'auth/email-already-in-use') {
+              throw loginErr;
             }
+            throw createErr;
           }
-          throw loginErr;
         }
+        throw loginErr;
       }
     } catch (err: unknown) {
-      const code = (err as { code?: string })?.code || 'unknown';
-      setErrorCode(code);
-      if (code === 'auth/operation-not-allowed') {
-        setErrorMsg(
-          'مزود البريد وكلمة المرور (Email/Password) غير مفعّل في لوحة Firebase Console بعد. يجب على المشرف تفعيله من Firebase Authentication -> Sign-in method، أو الدخول مباشرة عبر حساب Google.'
-        );
-      } else if (code === 'auth/email-already-in-use') {
-        setErrorMsg('هذا البريد مسجل بالفعل. انتقل إلى تبويب "لديّ حساب مسبقاً".');
-      } else if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
-        setErrorMsg('البريد الإلكتروني أو الرقم السري غير صحيح.');
-      } else if (code === 'auth/weak-password') {
-        setErrorMsg('يجب أن يتكون الرقم السري من 6 أحرف أو أرقام على الأقل.');
+      const code = (err as { code?: string })?.code || '';
+      if (
+        code === 'auth/invalid-credential' ||
+        code === 'auth/wrong-password' ||
+        code === 'auth/user-not-found'
+      ) {
+        setErrorMsg('البريد الإلكتروني أو كلمة المرور غير صحيحة. يرجى التحقق والمحاولة مرة أخرى.');
+      } else if (code === 'auth/invalid-email') {
+        setErrorMsg('صيغة البريد الإلكتروني غير صحيحة.');
+      } else if (code === 'auth/too-many-requests') {
+        setErrorMsg('تم إجراء عدة محاولات متتالية خلال وقت قصير. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى.');
+      } else if (code === 'auth/network-request-failed') {
+        setErrorMsg('تعذر الاتصال بالخادم حالياً. يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى.');
+      } else if (code === 'auth/operation-not-allowed') {
+        setErrorMsg('تسجيل الدخول عبر البريد غير متاح حالياً. يمكنك الدخول باستخدام حساب Google.');
       } else {
-        setErrorMsg(`حدث خطأ أثناء المصادقة (رمز الخطأ: ${code}).`);
+        setErrorMsg('تعذر تسجيل الدخول في الوقت الحالي. يرجى المحاولة مرة أخرى أو مراجعة إدارة الأكاديمية.');
       }
     } finally {
       setBusy(false);
@@ -298,10 +216,10 @@ export function AuthPortal({
         await auth.currentUser.getIdToken(true);
         window.location.reload();
       } else {
-        setErrorMsg('لم يتم تأكيد البريد الإلكتروني بعد. تحقق من صندوق الوارد أو الرسائل غير المرغوب فيها.');
+        setErrorMsg('لم يتم تأكيد البريد الإلكتروني بعد. يرجى فتح رسالة التفعيل في بريدك أو مجلد الرسائل غير المرغوب فيها.');
       }
     } catch {
-      setErrorMsg('تعذر تحديث حالة التحقق، حاول مرة أخرى.');
+      setErrorMsg('تعذر التحقق من حالة البريد حالياً. يرجى المحاولة مرة أخرى.');
     } finally {
       setBusy(false);
     }
@@ -322,7 +240,7 @@ export function AuthPortal({
           await reauthenticateWithCredential(user, cred);
           await updatePassword(user, newPass);
         } catch {
-          // Keep Firestore pinHash updated even if Firebase Auth reauth could not complete silently
+          // Keep Firestore pinHash updated even if Auth reauth could not complete silently
         }
       }
     }
@@ -332,7 +250,6 @@ export function AuthPortal({
     e.preventDefault();
     if (!user || !user.email) return;
     setErrorMsg('');
-    setErrorCode('');
 
     const entered = adminPinInput.trim();
     if (!entered) {
@@ -372,13 +289,9 @@ export function AuthPortal({
         onAdminUnlocked();
       }
     } catch (err: unknown) {
-      const classified = classifyFirestoreFailure(
-        err,
-        'تعذر التحقق من كلمة مرور المشرف. حاول مرة أخرى.',
-        true
+      setErrorMsg(
+        classifyOperationFailure(err, 'تعذر التحقق من كلمة مرور المشرف حالياً. يرجى المحاولة مرة أخرى.')
       );
-      setErrorCode(classified.code);
-      setErrorMsg(classified.message);
     } finally {
       setBusy(false);
     }
@@ -388,7 +301,6 @@ export function AuthPortal({
     e.preventDefault();
     if (!user || !existingProfile) return;
     setErrorMsg('');
-    setErrorCode('');
 
     const cleanNew = newPersonalPass.trim();
     if (cleanNew.length < 6) {
@@ -396,7 +308,7 @@ export function AuthPortal({
       return;
     }
     if (cleanNew === '123456') {
-      setErrorMsg('يرجى اختيار كلمة مرور جديدة مختلفة عن كلمة المرور الافتراضية (123456).');
+      setErrorMsg('يرجى اختيار كلمة مرور جديدة مختلفة عن كلمة المرور الافتراضية.');
       return;
     }
     if (cleanNew !== confirmPersonalPass.trim()) {
@@ -417,12 +329,9 @@ export function AuthPortal({
       onProfileSaved(updated);
       onPinUnlocked();
     } catch (err: unknown) {
-      const classified = classifyFirestoreFailure(
-        err,
-        'تعذر تحديث كلمة المرور. يرجى المحاولة مرة أخرى.'
+      setErrorMsg(
+        classifyOperationFailure(err, 'تعذر تحديث كلمة المرور حالياً. يرجى المحاولة مرة أخرى.')
       );
-      setErrorCode(classified.code);
-      setErrorMsg(classified.message);
     } finally {
       setBusy(false);
     }
@@ -432,7 +341,6 @@ export function AuthPortal({
     e.preventDefault();
     if (!user || !user.email || !preEnrolled) return;
     setErrorMsg('');
-    setErrorCode('');
 
     const enteredDefault = defaultPinVerify.trim();
     const cleanNew = newPersonalPass.trim();
@@ -451,7 +359,7 @@ export function AuthPortal({
       return;
     }
     if (cleanNew === '123456') {
-      setErrorMsg('لا يمكن الإبقاء على كلمة المرور الافتراضية (123456). يرجى اختيار كلمة مرور شخصية جديدة.');
+      setErrorMsg('لا يمكن الإبقاء على كلمة المرور الافتراضية. يرجى اختيار كلمة مرور شخصية جديدة.');
       return;
     }
     if (cleanNew !== confirmPersonalPass.trim()) {
@@ -463,7 +371,7 @@ export function AuthPortal({
     try {
       const enteredDefaultHash = await sha256Hex(enteredDefault);
       if (enteredDefaultHash !== preEnrolled.defaultPinHash) {
-        setErrorMsg('كلمة المرور الافتراضية غير صحيحة (كلمة المرور الافتراضية هي 123456).');
+        setErrorMsg('كلمة المرور الافتراضية غير صحيحة.');
         setBusy(false);
         return;
       }
@@ -484,68 +392,12 @@ export function AuthPortal({
       onProfileSaved(saved);
       onPinUnlocked();
     } catch (err: unknown) {
-      const classified = classifyFirestoreFailure(
-        err,
-        'تعذر تفعيل حساب الطالب في الدفعة. حاول مرة أخرى أو تواصل مع الإدارة.'
+      setErrorMsg(
+        classifyOperationFailure(
+          err,
+          'تعذر تفعيل حساب الطالب حالياً. يرجى المحاولة مرة أخرى أو مراجعة إدارة الأكاديمية.'
+        )
       );
-      setErrorCode(classified.code);
-      setErrorMsg(classified.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleCompleteEnrollment = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!user || !user.email) return;
-    setErrorMsg('');
-    setErrorCode('');
-
-    const trimmedName = fullName.trim();
-    if (trimmedName.length < 2) {
-      setErrorMsg('يرجى إدخال الاسم الكامل للطالب.');
-      return;
-    }
-    const targetCohort = cohorts.find((c) => c.id === (selectedCohortId || cohorts[0]?.id));
-    if (!targetCohort) {
-      setErrorMsg('لا توجد دفعة متاحة حالياً. تواصل مع مشرف الأكاديمية.');
-      return;
-    }
-    if (personalPin.trim().length < 4 || personalPin.trim().length > 16) {
-      setErrorMsg('يجب أن يتكون الرقم السري الشخصي من 4 إلى 16 رقماً أو حرفاً.');
-      return;
-    }
-
-    setBusy(true);
-    try {
-      if (targetCohort.requiresCode) {
-        const enteredHash = await sha256Hex(cohortCode.trim());
-        if (enteredHash !== targetCohort.accessCodeHash) {
-          setErrorMsg('كود الانضمام الخاص بهذه الدفعة غير صحيح.');
-          setBusy(false);
-          return;
-        }
-      }
-
-      const saved = await createOrUpdateStudentProfile({
-        uid: user.uid,
-        fullName: trimmedName,
-        email: user.email,
-        cohortId: targetCohort.id,
-        cohortName: targetCohort.name,
-        pinPlain: personalPin.trim(),
-        mustChangePassword: false,
-      });
-      sessionStorage.setItem(`zulfi_pin_verified_${user.uid}`, '1');
-      onProfileSaved(saved);
-      onPinUnlocked();
-    } catch (err: unknown) {
-      const classified = classifyFirestoreFailure(
-        err,
-        'تعذر حفظ ملف الطالب. تأكد من صحة البيانات أو تواصل مع الإدارة.'
-      );
-      setErrorCode(classified.code);
-      setErrorMsg(classified.message);
     } finally {
       setBusy(false);
     }
@@ -556,7 +408,7 @@ export function AuthPortal({
     if (!user || !existingProfile) return;
     setErrorMsg('');
     if (!unlockPin.trim()) {
-      setErrorMsg('أدخل الرقم السري الخاص بك للمتابعة.');
+      setErrorMsg('يرجى إدخال الرقم السري الخاص بك للمتابعة.');
       return;
     }
     setBusy(true);
@@ -580,10 +432,10 @@ export function AuthPortal({
         <div className="bg-white border border-[#E8DFC8] rounded-xl p-8 space-y-5">
           <div className="flex items-center gap-3 text-[#9E6B0D]">
             <Mail className="w-6 h-6 shrink-0" />
-            <h1 className="text-2xl font-bold text-[#0B1D42]">تأكيد البريد الإلكتروني</h1>
+            <h1 className="text-2xl font-bold text-[#082E23]">تأكيد البريد الإلكتروني</h1>
           </div>
           <p className="text-slate-600 leading-relaxed">
-            تم إرسال رسالة تأكيد إلى البريد <span className="font-mono text-[#0B1D42]" dir="ltr">{user.email}</span>.
+            تم إرسال رسالة تأكيد إلى البريد <span className="font-mono text-[#082E23]" dir="ltr">{user.email}</span>.
             افتح الرسالة واضغط على رابط التفعيل ثم اضغط الزر أدناه للدخول إلى بوابة أكاديمية زلفي.
           </p>
           {errorMsg && (
@@ -596,7 +448,7 @@ export function AuthPortal({
               type="button"
               disabled={busy}
               onClick={handleCheckEmailVerification}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0F2D6B] text-white text-sm font-medium rounded-lg hover:bg-[#091E4A] disabled:opacity-60 cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0F5A45] text-white text-sm font-medium rounded-lg hover:bg-[#0B4635] disabled:opacity-60 cursor-pointer"
             >
               <RefreshCw className="w-4 h-4" />
               <span>تم التفعيل — متابعة الدخول</span>
@@ -605,9 +457,9 @@ export function AuthPortal({
               type="button"
               disabled={busy}
               onClick={handleGoogleSignIn}
-              className="px-4 py-2.5 border border-[#E8DFC8] text-[#0B1D42] text-sm font-medium rounded-lg hover:bg-[#F5EFE0] cursor-pointer"
+              className="px-4 py-2.5 border border-[#E8DFC8] text-[#082E23] text-sm font-medium rounded-lg hover:bg-[#F5EFE0] cursor-pointer"
             >
-              أو الدخول مباشرة بحساب Google
+              أو الدخول بحساب Google
             </button>
           </div>
         </div>
@@ -622,18 +474,18 @@ export function AuthPortal({
       <section className="max-w-lg mx-auto px-4 py-16">
         <div className="bg-white border border-[#E8DFC8] rounded-xl p-8 space-y-6">
           <div className="space-y-2">
-            <div className="flex items-center gap-2 text-xs font-medium text-[#0F2D6B]">
+            <div className="flex items-center gap-2 text-xs font-medium text-[#0F5A45]">
               <ShieldCheck className="w-4 h-4 text-[#C89020]" />
               <span>حساب إداري مصرح له</span>
               <span aria-hidden="true">·</span>
               <span className="font-mono" dir="ltr">{user.email}</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#0B1D42]">
+            <h1 className="text-2xl sm:text-3xl font-bold text-[#082E23]">
               {isSettingInitial ? 'تعيين كلمة مرور جديدة للوحة الإدارة' : 'تأكيد كلمة مرور المشرف'}
             </h1>
             <p className="text-sm text-slate-600 leading-relaxed">
               {isSettingInitial
-                ? 'نظراً لأن هذا البريد مخول لإدارة الأكاديمية وهذه المرة الأولى للدخول، اختر أي كلمة مرور جديدة من عندك (٤ خانات فأكثر) لحماية تبويب الإدارة مستقبلاً.'
+                ? 'نظراً لأن هذا البريد مخوّل لإدارة الأكاديمية وهذه المرة الأولى للدخول، اختر كلمة مرور جديدة من اختيارك (٤ خانات فأكثر) لحماية لوحة الإدارة والوصول إليها لاحقاً.'
                 : 'لا تظهر لوحة إدارة الأكاديمية إلا بعد إدخال كلمة المرور الخاصة بهذا البريد الإداري.'}
             </p>
           </div>
@@ -641,7 +493,7 @@ export function AuthPortal({
           <form onSubmit={handleAdminGateSubmit} className="space-y-4">
             <div className="space-y-1.5">
               <label htmlFor="admin-pin-input" className="block text-sm font-medium text-slate-700">
-                {isSettingInitial ? 'اختر كلمة المرور الإدارية الجديدة (٤ خانات فأكثر)' : 'كلمة مرور المشرف'}
+                {isSettingInitial ? 'كلمة المرور الإدارية الجديدة (٤ خانات فأكثر)' : 'كلمة مرور المشرف'}
               </label>
               <div className="relative">
                 <input
@@ -649,8 +501,8 @@ export function AuthPortal({
                   type="password"
                   value={adminPinInput}
                   onChange={(e) => setAdminPinInput(e.target.value)}
-                  placeholder={isSettingInitial ? 'اكتب أي كلمة مرور جديدة تختارها' : 'أدخل كلمة المرور الخاصة بالإدارة'}
-                  className="w-full px-4 py-2.5 border border-[#DDD2B5] rounded-lg text-[#0B1D42] focus:outline-none focus:ring-2 focus:ring-[#0F2D6B]/20 focus:border-[#0F2D6B]"
+                  placeholder={isSettingInitial ? 'اختر كلمة مرور جديدة' : 'أدخل كلمة المرور الخاصة بالإدارة'}
+                  className="w-full px-4 py-2.5 border border-[#DDD2B5] rounded-lg text-[#082E23] focus:outline-none focus:ring-2 focus:ring-[#0F5A45]/20 focus:border-[#0F5A45]"
                   required
                 />
                 <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-3.5" />
@@ -668,29 +520,28 @@ export function AuthPortal({
                   value={adminPinConfirm}
                   onChange={(e) => setAdminPinConfirm(e.target.value)}
                   placeholder="أعد كتابة كلمة المرور"
-                  className="w-full px-4 py-2.5 border border-[#DDD2B5] rounded-lg text-[#0B1D42] focus:outline-none focus:ring-2 focus:ring-[#0F2D6B]/20 focus:border-[#0F2D6B]"
+                  className="w-full px-4 py-2.5 border border-[#DDD2B5] rounded-lg text-[#082E23] focus:outline-none focus:ring-2 focus:ring-[#0F5A45]/20 focus:border-[#0F5A45]"
                   required
                 />
               </div>
             )}
 
             {errorMsg && (
-              <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3.5 space-y-2 leading-relaxed">
-                <p>{errorMsg}</p>
-                {errorCode === 'rules-mismatch' && renderRulesHelper()}
+              <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3.5 leading-relaxed">
+                {errorMsg}
               </div>
             )}
 
             <button
               type="submit"
               disabled={busy}
-              className="w-full py-2.5 px-5 bg-[#0F2D6B] text-white text-sm font-medium rounded-lg hover:bg-[#091E4A] disabled:opacity-60 transition-colors cursor-pointer"
+              className="w-full py-2.5 px-5 bg-[#0F5A45] text-white text-sm font-medium rounded-lg hover:bg-[#0B4635] disabled:opacity-60 transition-colors cursor-pointer"
             >
               {busy
                 ? 'جارٍ التحقق...'
                 : isSettingInitial
-                ? 'حفظ كلمة المرور وفتح لوحة الإدارة'
-                : 'فتح تبويب إدارة الأكاديمية'}
+                ? 'حفظ كلمة المرور وفتح المنصة'
+                : 'فتح المنصة ولوحة الإدارة'}
             </button>
           </form>
         </div>
@@ -704,10 +555,10 @@ export function AuthPortal({
       <section className="max-w-lg mx-auto px-4 py-16">
         <div className="bg-white border border-[#E8DFC8] rounded-xl p-8 space-y-6">
           <div className="space-y-2">
-            <p className="text-xs font-medium text-[#0F2D6B]">
+            <p className="text-xs font-medium text-[#0F5A45]">
               {existingProfile.cohortName} · {existingProfile.email}
             </p>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#0B1D42]">
+            <h1 className="text-2xl sm:text-3xl font-bold text-[#082E23]">
               تغيير كلمة المرور الافتراضية
             </h1>
             <p className="text-sm text-slate-600 leading-relaxed">
@@ -726,7 +577,7 @@ export function AuthPortal({
                 value={newPersonalPass}
                 onChange={(e) => setNewPersonalPass(e.target.value)}
                 placeholder="أدخل كلمة مرور شخصية جديدة"
-                className="w-full px-4 py-2.5 border border-[#DDD2B5] rounded-lg text-[#0B1D42] focus:outline-none focus:ring-2 focus:ring-[#0F2D6B]/20 focus:border-[#0F2D6B]"
+                className="w-full px-4 py-2.5 border border-[#DDD2B5] rounded-lg text-[#082E23] focus:outline-none focus:ring-2 focus:ring-[#0F5A45]/20 focus:border-[#0F5A45]"
                 required
               />
             </div>
@@ -741,22 +592,21 @@ export function AuthPortal({
                 value={confirmPersonalPass}
                 onChange={(e) => setConfirmPersonalPass(e.target.value)}
                 placeholder="أعد كتابة كلمة المرور الجديدة"
-                className="w-full px-4 py-2.5 border border-[#DDD2B5] rounded-lg text-[#0B1D42] focus:outline-none focus:ring-2 focus:ring-[#0F2D6B]/20 focus:border-[#0F2D6B]"
+                className="w-full px-4 py-2.5 border border-[#DDD2B5] rounded-lg text-[#082E23] focus:outline-none focus:ring-2 focus:ring-[#0F5A45]/20 focus:border-[#0F5A45]"
                 required
               />
             </div>
 
             {errorMsg && (
-              <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3.5 space-y-2 leading-relaxed">
-                <p>{errorMsg}</p>
-                {errorCode === 'rules-mismatch' && renderRulesHelper()}
+              <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3.5 leading-relaxed">
+                {errorMsg}
               </div>
             )}
 
             <button
               type="submit"
               disabled={busy}
-              className="w-full py-2.5 px-5 bg-[#0F2D6B] text-white text-sm font-medium rounded-lg hover:bg-[#091E4A] disabled:opacity-60 transition-colors cursor-pointer"
+              className="w-full py-2.5 px-5 bg-[#0F5A45] text-white text-sm font-medium rounded-lg hover:bg-[#0B4635] disabled:opacity-60 transition-colors cursor-pointer"
             >
               {busy ? 'جارٍ التحديث...' : 'اعتماد كلمة المرور الجديدة ودخول المنصة'}
             </button>
@@ -772,10 +622,10 @@ export function AuthPortal({
       <section className="max-w-lg mx-auto px-4 py-16">
         <div className="bg-white border border-[#E8DFC8] rounded-xl p-8 space-y-6">
           <div className="space-y-2">
-            <p className="text-xs font-medium text-[#0F2D6B]">
+            <p className="text-xs font-medium text-[#0F5A45]">
               {existingProfile.cohortName} · {existingProfile.email}
             </p>
-            <h1 className="text-3xl font-bold text-[#0B1D42]">
+            <h1 className="text-3xl font-bold text-[#082E23]">
               مرحباً يا {existingProfile.fullName}
             </h1>
             <p className="text-sm text-slate-600 leading-relaxed">
@@ -795,7 +645,7 @@ export function AuthPortal({
                   value={unlockPin}
                   onChange={(e) => setUnlockPin(e.target.value)}
                   placeholder="أدخل الرقم السري"
-                  className="w-full px-4 py-2.5 border border-[#DDD2B5] rounded-lg text-[#0B1D42] focus:outline-none focus:ring-2 focus:ring-[#0F2D6B]/20 focus:border-[#0F2D6B]"
+                  className="w-full px-4 py-2.5 border border-[#DDD2B5] rounded-lg text-[#082E23] focus:outline-none focus:ring-2 focus:ring-[#0F5A45]/20 focus:border-[#0F5A45]"
                   required
                 />
                 <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-3.5" />
@@ -811,7 +661,7 @@ export function AuthPortal({
             <button
               type="submit"
               disabled={busy}
-              className="w-full py-2.5 px-5 bg-[#0F2D6B] text-white text-sm font-medium rounded-lg hover:bg-[#091E4A] disabled:opacity-60 transition-colors cursor-pointer"
+              className="w-full py-2.5 px-5 bg-[#0F5A45] text-white text-sm font-medium rounded-lg hover:bg-[#0B4635] disabled:opacity-60 transition-colors cursor-pointer"
             >
               {busy ? 'جارٍ التحقق...' : 'فتح البوابة العلمية'}
             </button>
@@ -821,20 +671,20 @@ export function AuthPortal({
     );
   }
 
-  // Case C1: Pre-enrolled student from Excel -> first login -> forced password change from 123456
+  // Case C1: Pre-enrolled student from academy roster -> first login -> forced password change from 123456
   if (user && !existingProfile && preEnrolled) {
     return (
       <section className="max-w-xl mx-auto px-4 py-12">
         <div className="bg-white border border-[#E8DFC8] rounded-xl p-8 space-y-6">
           <div className="space-y-2 border-b border-[#EFE8D5] pb-5">
-            <p className="text-xs font-medium text-[#0F2D6B]">
-              مسجّل مسبقاً في {preEnrolled.cohortName} · {user.email}
+            <p className="text-xs font-medium text-[#0F5A45]">
+              مسجّل في {preEnrolled.cohortName} · {user.email}
             </p>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#0B1D42]">
+            <h1 className="text-2xl sm:text-3xl font-bold text-[#082E23]">
               مرحباً يا {preEnrolled.fullName}
             </h1>
             <p className="text-sm text-slate-600 leading-relaxed">
-              أدرجت إدارة الأكاديمية اسمك وبريدك ضمن الدفعة بكلمة المرور الافتراضية (<span className="font-mono font-semibold text-[#0B1D42]" dir="ltr">123456</span>). يرجى تغيير كلمة المرور الآن إلى كلمة مرور شخصية خاصة بك لإتمام التفعيل.
+              أدرجت إدارة الأكاديمية اسمك وبريدك ضمن الدفعة بكلمة المرور الافتراضية (<span className="font-mono font-semibold text-[#082E23]" dir="ltr">123456</span>). يرجى تعيين كلمة مرور شخصية خاصة بك لإتمام التفعيل.
             </p>
           </div>
 
@@ -846,7 +696,7 @@ export function AuthPortal({
                   type="text"
                   value={fullName || preEnrolled.fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm text-[#0B1D42]"
+                  className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm text-[#082E23]"
                   required
                 />
               </div>
@@ -856,7 +706,7 @@ export function AuthPortal({
                   type="text"
                   value={preEnrolled.cohortName}
                   disabled
-                  className="w-full px-3.5 py-2 border border-[#E8DFC8] bg-[#FBF7EC] text-slate-700 rounded-lg text-sm"
+                  className="w-full px-3.5 py-2 border border-[#E8DFC8] bg-[#FBF9F4] text-slate-700 rounded-lg text-sm"
                 />
               </div>
             </div>
@@ -870,7 +720,7 @@ export function AuthPortal({
                 type="password"
                 value={defaultPinVerify}
                 onChange={(e) => setDefaultPinVerify(e.target.value)}
-                className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm text-[#0B1D42]"
+                className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm text-[#082E23]"
                 required
               />
             </div>
@@ -886,7 +736,7 @@ export function AuthPortal({
                   value={newPersonalPass}
                   onChange={(e) => setNewPersonalPass(e.target.value)}
                   placeholder="اختر كلمة مرور جديدة"
-                  className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm text-[#0B1D42]"
+                  className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm text-[#082E23]"
                   required
                 />
               </div>
@@ -900,23 +750,22 @@ export function AuthPortal({
                   value={confirmPersonalPass}
                   onChange={(e) => setConfirmPersonalPass(e.target.value)}
                   placeholder="أعد كتابة كلمة المرور"
-                  className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm text-[#0B1D42]"
+                  className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm text-[#082E23]"
                   required
                 />
               </div>
             </div>
 
             {errorMsg && (
-              <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3.5 space-y-2 leading-relaxed">
-                <p>{errorMsg}</p>
-                {errorCode === 'rules-mismatch' && renderRulesHelper()}
+              <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3.5 leading-relaxed">
+                {errorMsg}
               </div>
             )}
 
             <button
               type="submit"
               disabled={busy}
-              className="w-full py-2.5 px-5 bg-[#0F2D6B] text-white text-sm font-medium rounded-lg hover:bg-[#091E4A] disabled:opacity-60 transition-colors cursor-pointer"
+              className="w-full py-2.5 px-5 bg-[#0F5A45] text-white text-sm font-medium rounded-lg hover:bg-[#0B4635] disabled:opacity-60 transition-colors cursor-pointer"
             >
               {busy ? 'جارٍ التفعيل...' : 'تغيير كلمة المرور ودخول الدفعة'}
             </button>
@@ -926,157 +775,83 @@ export function AuthPortal({
     );
   }
 
-  // Case C2: User signed in & verified, needs to complete Cohort Enrollment & Personal Secret PIN
-  if (user && !existingProfile) {
-    const activeCohortObj = cohorts.find((c) => c.id === (selectedCohortId || cohorts[0]?.id));
+  // Case C2 (Restricted Access): Verified email NOT registered as student or supervisor
+  if (user && user.emailVerified && !isAdmin && !existingProfile && !preEnrolled) {
     return (
-      <section className="max-w-2xl mx-auto px-4 py-12">
-        <div className="bg-white border border-[#E8DFC8] rounded-xl p-8 space-y-6">
-          <div className="space-y-2 border-b border-[#EFE8D5] pb-5">
-            <p className="text-xs font-medium text-[#0F2D6B]">
-              حساب Gmail موثق · {user.email}
+      <section className="max-w-lg mx-auto px-4 py-16">
+        <div className="bg-white border border-[#E8DFC8] rounded-xl p-8 space-y-6 text-center">
+          <img
+            src="/assets/aistudio/Emerald_and_Gold_Islamic_Academy_Emblem_8f65a89c.png"
+            alt="شعار أكاديمية زلفي للعلم الشرعي"
+            className="w-20 h-20 rounded-xl object-cover border border-[#E8DFC8] mx-auto"
+          />
+          <div className="space-y-2">
+            <p className="text-xs font-mono text-[#9E6B0D]" dir="ltr">
+              {user.email}
             </p>
-            <h1 className="text-3xl font-bold text-[#0B1D42]">إتمام تسجيل الطالب في الدفعة</h1>
+            <h1 className="text-2xl font-bold text-[#082E23]">
+              البريد غير مسجل في قوائم الأكاديمية
+            </h1>
             <p className="text-sm text-slate-600 leading-relaxed">
-              اختر دفعتك الدراسية وأنشئ الرقم السري الخاص بك للوصول إلى المحاضرات والماتيريال والاختبارات.
+              الدخول إلى منصة أكاديمية زلفي مقتصر على الطلبة والمشرفين المدرجة بياناتهم لدى إدارة الأكاديمية فقط. إذا كنت من طلبة الأكاديمية، يُرجى التواصل مع مشرف دفعتك أو الإدارة لإدراج بريدك الإلكتروني.
             </p>
           </div>
-
-          {cohorts.length === 0 ? (
-            <div className="space-y-4 py-4">
-              <p className="text-slate-700">
-                لم يتم تفعيل أي دفعة دراسية في المنصة حتى الآن.
-              </p>
-            </div>
-          ) : (
-            <form onSubmit={handleCompleteEnrollment} className="space-y-5">
-              <div className="space-y-1.5">
-                <label htmlFor="student-fullname" className="block text-sm font-medium text-slate-700">
-                  الاسم الكامل
-                </label>
-                <input
-                  id="student-fullname"
-                  type="text"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="مثال: عبد الله بن محمد السالم"
-                  className="w-full px-4 py-2.5 border border-[#DDD2B5] rounded-lg text-[#0B1D42] focus:outline-none focus:ring-2 focus:ring-[#0F2D6B]/20 focus:border-[#0F2D6B]"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label htmlFor="cohort-select" className="block text-sm font-medium text-slate-700">
-                  الدفعة الدراسية
-                </label>
-                <select
-                  id="cohort-select"
-                  value={selectedCohortId || cohorts[0]?.id}
-                  onChange={(e) => setSelectedCohortId(e.target.value)}
-                  className="w-full px-4 py-2.5 border border-[#DDD2B5] rounded-lg bg-white text-[#0B1D42] focus:outline-none focus:ring-2 focus:ring-[#0F2D6B]/20 focus:border-[#0F2D6B]"
-                >
-                  {cohorts.map((cohort) => (
-                    <option key={cohort.id} value={cohort.id}>
-                      {cohort.name} ({cohort.termLabel})
-                    </option>
-                  ))}
-                </select>
-                {activeCohortObj && (
-                  <p className="text-xs text-slate-500">{activeCohortObj.description}</p>
-                )}
-              </div>
-
-              {activeCohortObj?.requiresCode && (
-                <div className="space-y-1.5">
-                  <label htmlFor="cohort-code" className="block text-sm font-medium text-slate-700">
-                    كود الانضمام للدفعة
-                  </label>
-                  <input
-                    id="cohort-code"
-                    type="text"
-                    value={cohortCode}
-                    onChange={(e) => setCohortCode(e.target.value)}
-                    placeholder="أدخل الكود المرسل من إدارة الدفعة"
-                    className="w-full px-4 py-2.5 border border-[#DDD2B5] rounded-lg text-[#0B1D42] focus:outline-none focus:ring-2 focus:ring-[#0F2D6B]/20 focus:border-[#0F2D6B]"
-                    required
-                  />
-                </div>
-              )}
-
-              <div className="space-y-1.5">
-                <label htmlFor="personal-pin" className="block text-sm font-medium text-slate-700">
-                  الرقم السري الشخصي للدخول (٤ إلى ١٦ خانة)
-                </label>
-                <input
-                  id="personal-pin"
-                  type="password"
-                  value={personalPin}
-                  onChange={(e) => setPersonalPin(e.target.value)}
-                  placeholder="اختر رقماً سرياً تحفظه للدخول دائماً"
-                  className="w-full px-4 py-2.5 border border-[#DDD2B5] rounded-lg text-[#0B1D42] focus:outline-none focus:ring-2 focus:ring-[#0F2D6B]/20 focus:border-[#0F2D6B]"
-                  required
-                />
-              </div>
-
-              {errorMsg && (
-                <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3.5 space-y-2 leading-relaxed">
-                  <p>{errorMsg}</p>
-                  {errorCode === 'rules-mismatch' && renderRulesHelper()}
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="px-6 py-2.5 bg-[#0F2D6B] text-white text-sm font-medium rounded-lg hover:bg-[#091E4A] disabled:opacity-60 transition-colors cursor-pointer"
-                >
-                  {busy ? 'جارٍ التسجيل...' : 'تأكيد التسجيل ودخول المنصة'}
-                </button>
-              </div>
-            </form>
-          )}
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#0F5A45] text-white text-sm font-medium rounded-lg hover:bg-[#0B4635] transition-colors cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>تسجيل الخروج والدخول بحساب آخر</span>
+          </button>
         </div>
       </section>
     );
   }
 
-  // Case D: Public Landing + Student Login Gate (Unauthenticated)
+  // Case D: Public Landing + Login-Only Gate (Unauthenticated)
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-8 py-10 space-y-16">
-      {/* Two-Column Hero Split (items-stretch balanced) */}
+      {/* Two-Column Hero Split */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-        <div className="lg:col-span-7 relative rounded-xl overflow-hidden border border-[#D49B28]/50 min-h-[380px] flex flex-col justify-end bg-[#0F2D6B]">
+        <div className="lg:col-span-7 relative rounded-xl overflow-hidden border border-[#C89020]/50 min-h-[380px] flex flex-col justify-end bg-[#0F5A45]">
           <img
             src="/src/assets/images/hero_zulfi_academy_1797191165439.jpg"
             alt="مكتبة أكاديمية زلفي للعلم الشرعي"
             referrerPolicy="no-referrer"
             className="absolute inset-0 w-full h-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#081636]/92 via-[#0F2D6B]/60 to-[#0F2D6B]/20" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#082E23]/94 via-[#0F5A45]/70 to-[#0F5A45]/25" />
           <div className="relative z-10 p-8 sm:p-10 space-y-4 text-white">
-            <p className="text-xs sm:text-sm font-medium text-[#F3D37A]">
-              تأصيل علمي منهجي · دفعات منتظمة · اختبارات مجدولة
-            </p>
+            <div className="flex items-center gap-3.5">
+              <img
+                src="/assets/aistudio/Emerald_and_Gold_Islamic_Academy_Emblem_8f65a89c.png"
+                alt="شعار أكاديمية زلفي للعلم الشرعي"
+                className="w-14 h-14 rounded-xl object-cover border border-[#F3D37A]/60 bg-[#FBF9F4] shrink-0"
+              />
+              <p className="text-xs sm:text-sm font-medium text-[#F3D37A]">
+                تأصيل علمي منهجي · دفعات منتظمة · اختبارات مجدولة
+              </p>
+            </div>
             <h1 className="text-3xl sm:text-5xl font-bold leading-tight text-balance">
               بوابة أكاديمية زلفي للعلم الشرعي
             </h1>
             <p className="text-sm sm:text-base text-[#F5EFE0] max-w-xl leading-relaxed">
-              منصة الطلبة لمتابعة المحاضرات المسجلة وفق جدول نزول كل دفعة، وتحميل الماتيريال العلمية المرفقة، وأداء الاختبارات في مواعيدها المحددة.
+              منصة الطلبة والمشرفين لمتابعة المحاضرات المسجلة وفق جدول نزول كل دفعة، واستعراض الماتيريال العلمية، وأداء الاختبارات في مواعيدها المحددة.
             </p>
           </div>
         </div>
 
-        {/* Login & Registration Gate */}
+        {/* Login-Only Gate */}
         <div
           id="login-gate"
           className="lg:col-span-5 bg-white border border-[#E8DFC8] rounded-xl p-7 sm:p-8 flex flex-col justify-between space-y-6"
         >
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <h2 className="text-2xl font-bold text-[#0F2D6B]">دخول الطلبة</h2>
+              <h2 className="text-2xl font-bold text-[#0F5A45]">تسجيل الدخول</h2>
               <p className="text-sm text-slate-600">
-                سجّل الدخول بحساب Gmail الخاص بك للوصول إلى دفعتك والرقم السري.
+                الدخول مخصص للطلبة والمشرفين المسجلين في قوائم الأكاديمية فقط.
               </p>
             </div>
 
@@ -1087,73 +862,53 @@ export function AuthPortal({
                 onClick={() => {
                   setAuthMode('google');
                   setErrorMsg('');
+                  setShowPopupRetry(false);
                 }}
                 className={`py-2 px-3 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                   authMode === 'google'
-                    ? 'bg-white text-[#0F2D6B] shadow-sm'
-                    : 'text-slate-600 hover:text-[#0B1D42]'
+                    ? 'bg-white text-[#0F5A45] shadow-sm'
+                    : 'text-slate-600 hover:text-[#082E23]'
                 }`}
               >
-                حساب Gmail (Google)
+                حساب Google
               </button>
               <button
                 type="button"
                 onClick={() => {
                   setAuthMode('password');
                   setErrorMsg('');
+                  setShowPopupRetry(false);
                 }}
                 className={`py-2 px-3 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                   authMode === 'password'
-                    ? 'bg-white text-[#0F2D6B] shadow-sm'
-                    : 'text-slate-600 hover:text-[#0B1D42]'
+                    ? 'bg-white text-[#0F5A45] shadow-sm'
+                    : 'text-slate-600 hover:text-[#082E23]'
                 }`}
               >
-                البريد والرقم السري
+                البريد وكلمة المرور
               </button>
             </div>
 
             {authMode === 'google' ? (
               <div className="space-y-4 pt-2">
                 <p className="text-sm text-slate-600 leading-relaxed">
-                  الدخول بحساب Google يوثّق بريدك Gmail فوراً، ثم تتيح لك المنصة اختيار دفعتك وتعيين الرقم السري الشخصي لحماية حسابك.
+                  سجّل الدخول بحساب Google المعتمد لك لدى الأكاديمية للوصول المباشر إلى دفعتك وموادك العلمية.
                 </p>
                 <button
                   type="button"
                   disabled={busy}
                   onClick={handleGoogleSignIn}
-                  className="w-full py-3 px-5 bg-[#0F2D6B] text-white text-sm font-medium rounded-lg hover:bg-[#091E4A] disabled:opacity-60 transition-colors flex items-center justify-center gap-2.5 cursor-pointer"
+                  className="w-full py-3 px-5 bg-[#0F5A45] text-white text-sm font-medium rounded-lg hover:bg-[#0B4635] disabled:opacity-60 transition-colors flex items-center justify-center gap-2.5 cursor-pointer"
                 >
                   <ShieldCheck className="w-5 h-5 text-[#F3D37A]" />
-                  <span>{busy ? 'جارٍ الاتصال...' : 'تسجيل الدخول بحساب Gmail'}</span>
+                  <span>{busy ? 'جارٍ الاتصال...' : 'تسجيل الدخول بحساب Google'}</span>
                 </button>
               </div>
             ) : (
               <form onSubmit={handleEmailPasswordSubmit} className="space-y-4 pt-1">
-                <div className="flex items-center gap-4 text-xs font-medium border-b border-[#EFE8D5] pb-2">
-                  <button
-                    type="button"
-                    onClick={() => setPasswordFlow('login')}
-                    className={`cursor-pointer ${
-                      passwordFlow === 'login' ? 'text-[#0F2D6B] font-semibold' : 'text-slate-500'
-                    }`}
-                  >
-                    لديّ حساب مسبقاً
-                  </button>
-                  <span aria-hidden="true" className="text-[#D49B28]/60">·</span>
-                  <button
-                    type="button"
-                    onClick={() => setPasswordFlow('register')}
-                    className={`cursor-pointer ${
-                      passwordFlow === 'register' ? 'text-[#0F2D6B] font-semibold' : 'text-slate-500'
-                    }`}
-                  >
-                    تسجيل طالب جديد
-                  </button>
-                </div>
-
                 <div className="space-y-1">
                   <label htmlFor="auth-email" className="block text-xs font-medium text-slate-700">
-                    البريد الإلكتروني (Gmail)
+                    البريد الإلكتروني المسجل
                   </label>
                   <input
                     id="auth-email"
@@ -1162,14 +917,14 @@ export function AuthPortal({
                     value={emailInput}
                     onChange={(e) => setEmailInput(e.target.value)}
                     placeholder="student@gmail.com"
-                    className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm text-[#0B1D42] focus:outline-none focus:ring-2 focus:ring-[#0F2D6B]/20 focus:border-[#0F2D6B]"
+                    className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm text-[#082E23] focus:outline-none focus:ring-2 focus:ring-[#0F5A45]/20 focus:border-[#0F5A45]"
                     required
                   />
                 </div>
 
                 <div className="space-y-1">
                   <label htmlFor="auth-password" className="block text-xs font-medium text-slate-700">
-                    الرقم السري (كلمة المرور)
+                    كلمة المرور
                   </label>
                   <input
                     id="auth-password"
@@ -1177,122 +932,41 @@ export function AuthPortal({
                     value={passwordInput}
                     onChange={(e) => setPasswordInput(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm text-[#0B1D42] focus:outline-none focus:ring-2 focus:ring-[#0F2D6B]/20 focus:border-[#0F2D6B]"
+                    className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm text-[#082E23] focus:outline-none focus:ring-2 focus:ring-[#0F5A45]/20 focus:border-[#0F5A45]"
                     required
                   />
+                  <p className="text-[11px] text-slate-500 pt-1">
+                    للدخول الأول بعد تسجيل الإدارة لبياناتك: كلمة المرور الافتراضية هي 123456.
+                  </p>
                 </div>
 
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full py-2.5 px-5 bg-[#0F2D6B] text-white text-sm font-medium rounded-lg hover:bg-[#091E4A] disabled:opacity-60 transition-colors cursor-pointer"
+                  className="w-full py-2.5 px-5 bg-[#0F5A45] text-white text-sm font-medium rounded-lg hover:bg-[#0B4635] disabled:opacity-60 transition-colors cursor-pointer"
                 >
-                  {busy
-                    ? 'جارٍ المعالجة...'
-                    : passwordFlow === 'register'
-                    ? 'إنشاء حساب طالب جديد'
-                    : 'دخول إلى المنصة'}
+                  {busy ? 'جارٍ التحقق...' : 'دخول إلى المنصة'}
                 </button>
               </form>
             )}
 
             {errorMsg && (
-              <div className="text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg p-3.5 space-y-2.5 leading-relaxed">
+              <div className="text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg p-3.5 space-y-2 leading-relaxed">
                 <p>{errorMsg}</p>
-
-                {errorCode === 'auth/unauthorized-domain' && (
-                  <div className="pt-2 border-t border-red-200/70 space-y-2.5">
-                    <div className="space-y-1">
-                      <p className="font-medium">
-                        لإتاحة تسجيل الدخول بحساب Google على هذا الرابط، أضف النطاق التالي في Firebase Auth:
-                      </p>
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="flex-1 font-mono text-[11px] bg-white border border-red-200 rounded px-2.5 py-1.5 select-all truncate"
-                          dir="ltr"
-                        >
-                          {currentHost}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={handleCopyHost}
-                          className="px-2.5 py-1.5 bg-white border border-red-200 text-red-900 rounded font-medium hover:bg-red-100/60 shrink-0 cursor-pointer"
-                        >
-                          {copiedHost ? 'تم النسخ' : 'نسخ النطاق'}
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-3">
-                      <a
-                        href={firebaseSettingsUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 font-medium text-red-900 underline hover:text-red-700"
-                      >
-                        <span>فتح Authorized domains في Firebase</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAuthMode('password');
-                          setErrorMsg('');
-                          setErrorCode('');
-                        }}
-                        className="px-3 py-1.5 bg-[#0F2D6B] text-white rounded-md font-medium hover:bg-[#091E4A] cursor-pointer"
-                      >
-                        الدخول بالبريد والرقم السري الآن
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {authMode === 'google' &&
-                  (errorCode === 'auth/popup-blocked' ||
-                    errorCode === 'auth/cancelled-popup-request' ||
-                    (errorCode && errorCode !== 'auth/popup-closed-by-user' && errorCode !== 'auth/unauthorized-domain')) && (
-                    <div className="pt-1 border-t border-red-200/70 flex flex-wrap items-center gap-2">
-                      {!isInIframe ? (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={handleGoogleRedirectFallback}
-                          className="px-3 py-1.5 bg-white border border-red-300 text-red-900 rounded-md font-medium hover:bg-red-100/60 cursor-pointer"
-                        >
-                          جرب الدخول بدون نافذة منبثقة (إعادة التوجيه)
-                        </button>
-                      ) : (
-                        <a
-                          href={typeof window !== 'undefined' ? window.location.href : '#'}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-red-300 text-red-900 rounded-md font-medium hover:bg-red-100/60"
-                        >
-                          <span>فتح البوابة في تبويب مستقل لتسجيل الدخول</span>
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                      )}
-                    </div>
-                  )}
-
-                {errorCode === 'auth/operation-not-allowed' && (
-                  <div className="pt-1 border-t border-red-200/70">
-                    <a
-                      href={firebaseProvidersUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 font-medium text-red-900 underline hover:text-red-700"
-                    >
-                      <span>فتح صفحة Sign-in providers في Firebase Console</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
+                {showPopupRetry && !isInIframe && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleGoogleRedirectFallback}
+                    className="px-3 py-1.5 bg-white border border-red-300 text-red-900 rounded-md font-medium hover:bg-red-100/60 cursor-pointer"
+                  >
+                    المحاولة بطريقة الدخول البديلة
+                  </button>
                 )}
               </div>
             )}
             {infoMsg && (
-              <p className="text-xs text-[#0F2D6B] bg-[#F5EFE0] border border-[#D49B28]/50 rounded-lg p-3 leading-relaxed">
+              <p className="text-xs text-[#0F5A45] bg-[#F5EFE0] border border-[#C89020]/50 rounded-lg p-3 leading-relaxed">
                 {infoMsg}
               </p>
             )}
@@ -1300,7 +974,7 @@ export function AuthPortal({
 
           <div className="pt-4 border-t border-[#EFE8D5] text-xs text-slate-600 flex items-center gap-2">
             <Lock className="w-3.5 h-3.5 text-[#C89020] shrink-0" />
-            <span>محاضرات كل دفعة ومواعيد الاختبارات مرتبطة بحساب الطالب المسجل.</span>
+            <span>بوابة محمية ومخصصة للطلبة والمشرفين المعتمدين في الأكاديمية.</span>
           </div>
         </div>
       </section>
@@ -1318,12 +992,12 @@ export function AuthPortal({
           </div>
           <div className="p-6 space-y-2">
             <div className="flex items-center gap-2 text-xs text-slate-500">
-              <BookOpen className="w-4 h-4 text-[#0F2D6B]" />
+              <BookOpen className="w-4 h-4 text-[#0F5A45]" />
               <span>المحاضرات المسجلة</span>
               <span aria-hidden="true">·</span>
               <span>جدول أسبوعي</span>
             </div>
-            <h3 className="text-xl font-bold text-[#0B1D42]">نزول المحاضرات في أيام محددة</h3>
+            <h3 className="text-xl font-bold text-[#082E23]">نزول المحاضرات في أيام محددة</h3>
             <p className="text-sm text-slate-600 leading-relaxed">
               تُفتح كل محاضرة مسجلة لطلبة الدفعة تلقائياً في اليوم والساعة المحددين في الخطة الدراسية.
             </p>
@@ -1341,14 +1015,14 @@ export function AuthPortal({
           </div>
           <div className="p-6 space-y-2">
             <div className="flex items-center gap-2 text-xs text-slate-500">
-              <FileText className="w-4 h-4 text-[#0F2D6B]" />
+              <FileText className="w-4 h-4 text-[#0F5A45]" />
               <span>الماتيريال العلمية</span>
               <span aria-hidden="true">·</span>
               <span>مذكرات ومراجع</span>
             </div>
-            <h3 className="text-xl font-bold text-[#0B1D42]">ماتيريال متكاملة لكل محاضرة</h3>
+            <h3 className="text-xl font-bold text-[#082E23]">ماتيريال متكاملة لكل محاضرة</h3>
             <p className="text-sm text-slate-600 leading-relaxed">
-              ملخص نصي منسق لكل درس مع إرفاق ملفات PDF والعروض والمراجع الشرعية الخاصة بالمحاضرة.
+              ملخص نصي منسق لكل درس مع إرفاق ملفات PDF والتسجيلات الصوتية والمراجع الشرعية داخل الموقع.
             </p>
           </div>
         </article>
@@ -1361,14 +1035,14 @@ export function AuthPortal({
               <span aria-hidden="true">·</span>
               <span>تقييم فوري</span>
             </div>
-            <h3 className="text-xl font-bold text-[#0B1D42]">مواعيد فتح وإغلاق دقيقة</h3>
+            <h3 className="text-xl font-bold text-[#082E23]">مواعيد فتح وإغلاق دقيقة</h3>
             <p className="text-sm text-slate-600 leading-relaxed">
               لكل محاضرة اختبار مرتبط بموعد فتح وموعد إغلاق محددين، مع تصحيح آلي فوري ومراجعة للإجابات الصحيحة.
             </p>
           </div>
           <div className="pt-4 border-t border-[#EFE8D5] space-y-2 text-xs text-slate-600">
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-[#0F2D6B] shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-[#0F5A45] shrink-0" />
               <span>فصل تام بين مناهج الدفعات</span>
             </div>
             <div className="flex items-center gap-2">
@@ -1377,6 +1051,141 @@ export function AuthPortal({
             </div>
           </div>
         </article>
+      </section>
+
+      {/* Academy Overview & Key Facts */}
+      <section
+        aria-label="نبذة عن أكاديمية زلفي للعلوم الشرعية"
+        className="bg-white border border-[#E8DFC8] rounded-xl p-6 sm:p-8 space-y-6"
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 border-b border-[#EFE8D5] pb-6">
+          <div className="space-y-2 max-w-2xl">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#9E6B0D]">
+              <GraduationCap className="w-4 h-4 text-[#C89020]" />
+              <span>منهجية الأكاديمية ونظام الدراسة</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#082E23]">
+              {ACADEMY_INFO.name}
+            </h2>
+            <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+              {ACADEMY_INFO.mission} {ACADEMY_INFO.progressionNote}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-3 gap-4 sm:gap-6 shrink-0 bg-[#FBF9F4] border border-[#E8DFC8] rounded-xl p-4 sm:px-6">
+            <div>
+              <p className="text-xs text-slate-500">الرسوم الدراسية</p>
+              <p className="text-sm sm:text-base font-bold text-[#0F5A45] mt-1">مجانية بالكامل</p>
+            </div>
+            <div className="border-r border-[#E8DFC8] pr-4 sm:pr-6">
+              <p className="text-xs text-slate-500">مدة الدراسة</p>
+              <p className="text-sm sm:text-base font-bold text-[#082E23] mt-1">
+                {ACADEMY_INFO.duration}
+              </p>
+            </div>
+            <div className="border-r border-[#E8DFC8] pr-4 sm:pr-6">
+              <p className="text-xs text-slate-500">موعد النشر</p>
+              <p className="text-sm sm:text-base font-bold text-[#9E6B0D] mt-1 tabular-nums">
+                ٨:٠٠ مساءً
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Introductory Weekly Schedule: Lectures + Quizzes */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-[#FBF9F4] border border-[#E8DFC8] rounded-xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <BookOpen className="w-5 h-5 text-[#0F5A45]" />
+                <h3 className="text-lg font-bold text-[#082E23]">جدول محاضرات المستوى التمهيدي</h3>
+              </div>
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-[#0F5A45]">
+                <Clock className="w-3.5 h-3.5 text-[#C89020]" />
+                <span>{ACADEMY_INFO.broadcastTime}</span>
+              </span>
+            </div>
+
+            <div className="divide-y divide-[#E8DFC8] bg-white border border-[#E8DFC8] rounded-lg">
+              {INTRO_LECTURES_SCHEDULE.map((row) => (
+                <div key={row.day} className="px-4 py-3 flex items-center justify-between text-sm">
+                  <span className="font-semibold text-[#082E23]">{row.day}</span>
+                  <span className="font-medium text-[#0F5A45]">{row.subject}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-[#FBF9F4] border border-[#E8DFC8] rounded-xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CalendarClock className="w-5 h-5 text-[#C89020]" />
+                <h3 className="text-lg font-bold text-[#082E23]">جدول اختبارات المستوى التمهيدي</h3>
+              </div>
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-[#9E6B0D]">
+                <Clock className="w-3.5 h-3.5 text-[#C89020]" />
+                <span>{ACADEMY_INFO.broadcastTime}</span>
+              </span>
+            </div>
+
+            <div className="divide-y divide-[#E8DFC8] bg-white border border-[#E8DFC8] rounded-lg">
+              {INTRO_QUIZZES_SCHEDULE.map((row) => (
+                <div key={row.day} className="px-4 py-3 flex items-center justify-between gap-2 text-sm">
+                  <span className="font-semibold text-[#082E23]">{row.day}</span>
+                  <div className="text-left">
+                    <span className="font-medium text-[#0F5A45]">{row.subject}</span>
+                    {row.note && (
+                      <p className="text-[11px] text-[#9E6B0D] mt-0.5">{row.note}</p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="bg-white border border-[#C89020]/50 rounded-lg p-3.5 flex items-start gap-2.5 text-xs text-slate-700 leading-relaxed">
+              <AlertCircle className="w-4 h-4 text-[#C89020] shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p>
+                  <strong className="text-[#082E23]">{ACADEMY_INFO.combinedExamTitle}: </strong>
+                  {ACADEMY_INFO.combinedExamNote}
+                </p>
+                <p className="text-[#0F5A45] font-medium">{ACADEMY_INFO.stabilityNote}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Full Academy Curriculum Across Levels */}
+        <div className="space-y-4 pt-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 className="text-lg font-bold text-[#082E23]">
+                المواد التي يتم دراستها بالأكاديمية
+              </h3>
+              <p className="text-xs text-slate-600 mt-0.5">{ACADEMY_INFO.introLevelNote}</p>
+            </div>
+            <span className="text-xs font-medium text-[#0F5A45] shrink-0">
+              منهج متدرّج على مدار عامين
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+            {ACADEMY_CURRICULUM_SUBJECTS.map((subj) => (
+              <div
+                key={subj.title}
+                className="bg-[#FBF9F4] border border-[#E8DFC8] rounded-lg px-4 py-3 flex items-start gap-2.5"
+              >
+                <BookOpen className="w-4 h-4 text-[#C89020] shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[#082E23]">{subj.title}</p>
+                  {subj.detail && (
+                    <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">{subj.detail}</p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </section>
     </main>
   );
