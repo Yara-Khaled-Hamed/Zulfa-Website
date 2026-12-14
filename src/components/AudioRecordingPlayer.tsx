@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Download,
   ExternalLink,
@@ -8,7 +8,12 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { getAudioUrlInfo } from '../lib/scheduleUtils';
+import {
+  getAudioUrlInfo,
+  getTelegramStreamProxyUrl,
+  resolveTelegramMediaClient,
+  type TelegramResolvedMedia,
+} from '../lib/scheduleUtils';
 
 interface AudioRecordingPlayerProps {
   title: string;
@@ -34,6 +39,47 @@ export function AudioRecordingPlayer({ title, url, compact = false }: AudioRecor
   const [muted, setMuted] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [streamError, setStreamError] = useState(false);
+
+  const [resolvingTg, setResolvingTg] = useState(audioInfo.kind === 'telegram-embed');
+  const [tgMedia, setTgMedia] = useState<TelegramResolvedMedia | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setIsPlaying(false);
+    setCurrentTime(0);
+    setDuration(0);
+    setStreamError(false);
+
+    if (audioInfo.kind === 'telegram-embed') {
+      setResolvingTg(true);
+      resolveTelegramMediaClient(url)
+        .then((res) => {
+          if (active) setTgMedia(res);
+        })
+        .finally(() => {
+          if (active) setResolvingTg(false);
+        });
+    } else {
+      setResolvingTg(false);
+      setTgMedia(null);
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [url, audioInfo.kind]);
+
+  const directTelegramCdnUrl = tgMedia?.audioUrl || tgMedia?.videoUrl || '';
+  const effectiveStreamUrl = directTelegramCdnUrl
+    ? getTelegramStreamProxyUrl(directTelegramCdnUrl)
+    : audioInfo.kind === 'audio'
+    ? audioInfo.streamUrl
+    : '';
+  const effectiveDownloadUrl = directTelegramCdnUrl
+    ? getTelegramStreamProxyUrl(directTelegramCdnUrl)
+    : audioInfo.downloadUrl;
+
+  const useNativePlayer = Boolean(effectiveStreamUrl);
 
   const togglePlay = async () => {
     const el = audioRef.current;
@@ -77,73 +123,37 @@ export function AudioRecordingPlayer({ title, url, compact = false }: AudioRecor
 
   return (
     <div
-      className={`border border-slate-200 rounded-lg bg-slate-50 ${
+      className={`border border-[#E8DFC8] rounded-lg bg-[#FBF7EC] ${
         compact ? 'p-3.5 space-y-2.5' : 'p-5 space-y-3.5'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-sm font-bold text-slate-900 min-w-0">
-          <Headphones className="w-4 h-4 text-[#064E3B] shrink-0" />
+        <div className="flex items-center gap-2 text-sm font-bold text-[#0B1D42] min-w-0">
+          <Headphones className="w-4 h-4 text-[#0F2D6B] shrink-0" />
           <span className="truncate">{title}</span>
         </div>
 
         <a
-          href={audioInfo.downloadUrl}
+          href={effectiveDownloadUrl}
           download
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#064E3B] text-white text-xs font-medium rounded-lg hover:bg-[#053e2f] shrink-0"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0F2D6B] text-white text-xs font-medium rounded-lg hover:bg-[#091E4A] shrink-0"
         >
           <Download className="w-3.5 h-3.5" />
-          <span>{audioInfo.kind.startsWith('telegram') ? 'فتح / تحميل' : 'تحميل الصوت'}</span>
+          <span>{audioInfo.kind.startsWith('telegram') && !directTelegramCdnUrl ? 'فتح' : 'تحميل الصوت'}</span>
         </a>
       </div>
 
-      {audioInfo.kind === 'drive' && (
-        <iframe
-          src={audioInfo.embedUrl}
-          title={title}
-          className="w-full h-20 rounded-md border border-slate-200 bg-white"
-          allow="autoplay"
-        />
-      )}
-
-      {audioInfo.kind === 'telegram-embed' && (
-        <div className="space-y-2">
-          <iframe
-            src={audioInfo.embedUrl}
-            title={title}
-            className="w-full h-44 rounded-md border border-slate-200 bg-white"
-          />
-          <p className="text-[11px] text-slate-500">
-            اضغط زر التشغيل داخل مشغل تليجرام أعلاه للاستماع مباشرة دون مغادرة المنصة.
-          </p>
+      {resolvingTg ? (
+        <div className="bg-white border border-[#E8DFC8] rounded-lg px-4 py-3 text-xs text-slate-600">
+          جارٍ تجهيز التسجيل الصوتي للتشغيل داخل المنصة...
         </div>
-      )}
-
-      {audioInfo.kind === 'telegram-link' && (
-        <div className="bg-white border border-slate-200 rounded-lg p-3.5 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-slate-600">
-            هذا التسجيل الصوتي محفوظ في قناة تليجرام خاصة؛ اضغط الزر لتشغيله مباشرة.
-          </p>
-          <a
-            href={audioInfo.downloadUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#064E3B] text-white text-xs font-medium rounded-lg hover:bg-[#053e2f]"
-          >
-            <Play className="w-3.5 h-3.5" />
-            <span>تشغيل التسجيل في تليجرام</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
-        </div>
-      )}
-
-      {audioInfo.kind === 'audio' && (
-        <div className="bg-white border border-slate-200 rounded-lg px-3.5 py-3 space-y-2">
+      ) : useNativePlayer ? (
+        <div className="bg-white border border-[#E8DFC8] rounded-lg px-3.5 py-3 space-y-2">
           <audio
             ref={audioRef}
-            src={audioInfo.streamUrl}
+            src={effectiveStreamUrl}
             preload="metadata"
             onLoadedMetadata={(e) => {
               setDuration(e.currentTarget.duration || 0);
@@ -162,7 +172,7 @@ export function AudioRecordingPlayer({ title, url, compact = false }: AudioRecor
               type="button"
               onClick={togglePlay}
               aria-label={isPlaying ? 'إيقاف مؤقت' : 'تشغيل التسجيل'}
-              className="w-10 h-10 rounded-full bg-[#064E3B] text-white flex items-center justify-center hover:bg-[#053e2f] transition-colors shrink-0 cursor-pointer"
+              className="w-10 h-10 rounded-full bg-[#0F2D6B] text-white flex items-center justify-center hover:bg-[#091E4A] transition-colors shrink-0 cursor-pointer"
             >
               {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
             </button>
@@ -180,7 +190,7 @@ export function AudioRecordingPlayer({ title, url, compact = false }: AudioRecor
                 onChange={(e) => handleSeek(Number(e.target.value))}
                 disabled={!duration}
                 aria-label="شريط التقدم الصوتي"
-                className="w-full accent-[#064E3B] cursor-pointer"
+                className="w-full accent-[#0F2D6B] cursor-pointer"
               />
               <span className="text-[11px] font-mono text-slate-500 tabular-nums shrink-0">
                 {formatAudioTime(duration)}
@@ -190,7 +200,7 @@ export function AudioRecordingPlayer({ title, url, compact = false }: AudioRecor
             <button
               type="button"
               onClick={cycleRate}
-              className="px-2 py-1 border border-slate-200 rounded text-[11px] font-mono text-slate-700 hover:bg-slate-50 shrink-0 cursor-pointer"
+              className="px-2 py-1 border border-[#DDD2B5] rounded text-[11px] font-mono text-[#0B1D42] hover:bg-[#F5EFE0] shrink-0 cursor-pointer"
               title="سرعة التشغيل"
             >
               {playbackRate}x
@@ -200,26 +210,70 @@ export function AudioRecordingPlayer({ title, url, compact = false }: AudioRecor
               type="button"
               onClick={toggleMute}
               aria-label={muted ? 'إلغاء كتم الصوت' : 'كتم الصوت'}
-              className="p-1.5 text-slate-600 hover:text-slate-900 shrink-0 cursor-pointer"
+              className="p-1.5 text-slate-600 hover:text-[#0F2D6B] shrink-0 cursor-pointer"
             >
               {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
             </button>
           </div>
 
           {streamError && (
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 text-xs text-amber-800">
-              <span>تعذر بث هذا الرابط مباشرة في المتصفح؛ يمكنك فتحه أو تحميله مباشرة.</span>
-              <a
-                href={audioInfo.downloadUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-medium text-[#064E3B] underline"
-              >
-                <span>فتح رابط الصوت</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
+            <div className="space-y-2 pt-1 border-t border-[#EFE8D5]">
+              {audioInfo.kind === 'telegram-embed' && audioInfo.embedUrl ? (
+                <iframe
+                  src={audioInfo.embedUrl}
+                  title={title}
+                  className="w-full h-44 rounded-md border border-[#E8DFC8] bg-white"
+                />
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#9E6B0D]">
+                  <span>تعذر بث هذا الرابط مباشرة في المتصفح؛ يمكنك فتحه أو تحميله مباشرة.</span>
+                  <a
+                    href={audioInfo.downloadUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-[#0F2D6B] underline"
+                  >
+                    <span>فتح رابط الصوت</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+              )}
             </div>
           )}
+        </div>
+      ) : audioInfo.kind === 'drive' ? (
+        <iframe
+          src={audioInfo.embedUrl}
+          title={title}
+          className="w-full h-24 rounded-md border border-[#E8DFC8] bg-white"
+          allow="autoplay"
+        />
+      ) : audioInfo.kind === 'telegram-embed' ? (
+        <div className="space-y-2">
+          <iframe
+            src={audioInfo.embedUrl}
+            title={title}
+            className="w-full h-44 rounded-md border border-[#E8DFC8] bg-white"
+          />
+          <p className="text-[11px] text-slate-500">
+            اضغط زر التشغيل داخل المشغل أعلاه للاستماع مباشرة دون مغادرة الموقع.
+          </p>
+        </div>
+      ) : (
+        <div className="bg-white border border-[#E8DFC8] rounded-lg p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-slate-600 leading-relaxed">
+            هذا الرابط من قناة تليجرام خاصة لا تسمح بالتشغيل المضمّن خارج التطبيق؛ يُنصح باستخدام رابط قناة عامة أو رابط Google Drive / MP3 ليشتغل مباشرة داخل الموقع.
+          </p>
+          <a
+            href={audioInfo.downloadUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0F2D6B] text-white text-xs font-medium rounded-lg hover:bg-[#091E4A] shrink-0"
+          >
+            <Play className="w-3.5 h-3.5" />
+            <span>تشغيل في تليجرام</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
         </div>
       )}
     </div>

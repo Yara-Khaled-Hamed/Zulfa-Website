@@ -92,9 +92,14 @@ function ZulfiAcademyApp() {
           setLectures([]);
           setQuizzes([]);
           setSubmissions([]);
-          const pre = currentUser.email
-            ? await getPreEnrolledStudent(currentUser.email)
-            : null;
+          let pre: PreEnrolledStudent | null = null;
+          if (currentUser.email) {
+            try {
+              pre = await getPreEnrolledStudent(currentUser.email);
+            } catch {
+              pre = null;
+            }
+          }
           setPreEnrolled(pre);
           if (adminSession) {
             setActiveSection('admin');
@@ -108,28 +113,33 @@ function ZulfiAcademyApp() {
   );
 
   useEffect(() => {
-    void getRedirectResult(auth).catch((err) => {
-      console.error('Google redirect auth error:', err);
+    void getRedirectResult(auth).catch(() => {
+      // Handled within AuthPortal when redirect flow is triggered
     });
 
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
-      if (nextUser && nextUser.emailVerified) {
-        const adminFlag = await checkIsAdmin(nextUser.uid, nextUser.email);
-        setIsAdmin(adminFlag);
-        await loadWorkspaceData(nextUser, adminFlag);
-      } else {
-        setIsAdmin(false);
-        setAdminUnlocked(false);
-        setAdminPasswordHash(null);
-        setStudentProfile(null);
-        setPreEnrolled(null);
-        setPinUnlocked(false);
-        setLectures([]);
-        setQuizzes([]);
-        setSubmissions([]);
+      try {
+        if (nextUser && nextUser.emailVerified) {
+          const adminFlag = await checkIsAdmin(nextUser.uid, nextUser.email);
+          setIsAdmin(adminFlag);
+          await loadWorkspaceData(nextUser, adminFlag);
+        } else {
+          setIsAdmin(false);
+          setAdminUnlocked(false);
+          setAdminPasswordHash(null);
+          setStudentProfile(null);
+          setPreEnrolled(null);
+          setPinUnlocked(false);
+          setLectures([]);
+          setQuizzes([]);
+          setSubmissions([]);
+        }
+      } catch {
+        // Keep portal accessible even if initial Firestore check encounters a permissions mismatch
+      } finally {
+        setAuthReady(true);
       }
-      setAuthReady(true);
     });
     return unsubscribe;
   }, [loadWorkspaceData]);
@@ -161,7 +171,7 @@ function ZulfiAcademyApp() {
       : studentReady);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
+    <div className="min-h-screen flex flex-col bg-[#FBF7EC] text-[#0B1D42]">
       <Navbar
         isAuthenticated={Boolean(user)}
         isAdmin={isAdmin}
@@ -175,7 +185,7 @@ function ZulfiAcademyApp() {
 
       <div className="flex-1">
         {!authReady || dataLoading ? (
-          <div className="max-w-7xl mx-auto px-4 sm:px-8 py-20 text-center text-sm text-slate-500">
+          <div className="max-w-7xl mx-auto px-4 sm:px-8 py-20 text-center text-sm text-slate-600">
             جارٍ تجهيز بوابة أكاديمية زلفي للعلم الشرعي...
           </div>
         ) : !canViewPortal ? (
@@ -234,8 +244,8 @@ function ZulfiAcademyApp() {
         />
       )}
 
-      <footer className="border-t border-slate-200 bg-white mt-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+      <footer className="border-t border-[#E8DFC8] bg-[#FFFDF8] mt-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
           <span>أكاديمية زلفي للعلم الشرعي — منصة الطلبة والمحاضرات المجدولة</span>
           <span>جميع الحقوق محفوظة للأكاديمية</span>
         </div>

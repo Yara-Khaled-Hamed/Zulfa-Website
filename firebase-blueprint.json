@@ -53,7 +53,7 @@
         "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
         "email": { "type": "string", "format": "email", "maxLength": 160 },
-        "cohortId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cohortId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[^/\\\\]+$" },
         "cohortName": { "type": "string", "minLength": 2, "maxLength": 120 },
         "pinHash": { "type": "string", "minLength": 64, "maxLength": 128 },
         "mustChangePassword": { "type": "boolean" },
@@ -70,7 +70,7 @@
       "properties": {
         "email": { "type": "string", "format": "email", "maxLength": 160 },
         "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
-        "cohortId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cohortId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[^/\\\\]+$" },
         "cohortName": { "type": "string", "minLength": 2, "maxLength": 120 },
         "defaultPinHash": { "type": "string", "minLength": 64, "maxLength": 128 },
         "mustChangePassword": { "type": "boolean" },
@@ -86,7 +86,7 @@
       "description": "Recorded lecture with scheduled release day, summary, audio/video, and study materials",
       "type": "object",
       "properties": {
-        "cohortId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cohortId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[^/\\\\]+$" },
         "title": { "type": "string", "minLength": 2, "maxLength": 160 },
         "subject": {
           "type": "string",
@@ -129,7 +129,7 @@
       "description": "Timed lecture quiz with scheduled open and close timestamps",
       "type": "object",
       "properties": {
-        "cohortId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cohortId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[^/\\\\]+$" },
         "lectureId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "lectureTitle": { "type": "string", "minLength": 2, "maxLength": 160 },
         "title": { "type": "string", "minLength": 2, "maxLength": 160 },
@@ -172,7 +172,7 @@
       "properties": {
         "quizId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "lectureId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "cohortId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cohortId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[^/\\\\]+$" },
         "studentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "studentName": { "type": "string", "minLength": 2, "maxLength": 100 },
         "studentEmail": { "type": "string", "format": "email", "maxLength": 160 },

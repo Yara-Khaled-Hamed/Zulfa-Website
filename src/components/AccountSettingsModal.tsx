@@ -96,6 +96,7 @@ export function AccountSettingsModal({
         uid: studentProfile.uid,
         fullName: cleanName,
         newPinPlain: wantsPasswordChange ? newPassword.trim() : undefined,
+        clearMustChangePassword: Boolean(studentProfile.mustChangePassword),
       });
       onProfileUpdated(updated);
       setNewPassword('');
@@ -103,8 +104,13 @@ export function AccountSettingsModal({
       setCurrentAuthPassword('');
       setNeedsReauth(false);
       setSuccessMsg('تم تحديث بيانات الحساب وكلمة المرور بنجاح.');
-    } catch {
-      setErrorMsg('تعذر تحديث بيانات الحساب. حاول مرة أخرى.');
+    } catch (err: unknown) {
+      const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+      if (msg.includes('permission')) {
+        setErrorMsg('تعذر التحديث بسبب اختلاف قواعد الأمان المنشورة في Firebase Console.');
+      } else {
+        setErrorMsg('تعذر تحديث بيانات الحساب. حاول مرة أخرى.');
+      }
     } finally {
       setBusy(false);
     }
@@ -146,17 +152,17 @@ export function AccountSettingsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#0B1D42]/60 backdrop-blur-xs flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label="إعدادات الحساب"
     >
-      <div className="bg-white border border-slate-200 rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-6">
-        <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+      <div className="bg-white border border-[#E8DFC8] rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-6">
+        <div className="flex items-center justify-between border-b border-[#E8DFC8] pb-4">
           <div className="flex items-center gap-2.5">
-            <UserCog className="w-5 h-5 text-[#064E3B]" />
+            <UserCog className="w-5 h-5 text-[#C89020]" />
             <div>
-              <h2 className="text-lg font-bold text-slate-900">إعدادات الحساب وكلمة المرور</h2>
+              <h2 className="text-lg font-bold text-[#0B1D42]">إعدادات الحساب وكلمة المرور</h2>
               <p className="text-xs text-slate-500 font-mono" dir="ltr">
                 {user.email}
               </p>
@@ -165,7 +171,7 @@ export function AccountSettingsModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 border border-slate-200 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-50 cursor-pointer"
+            className="p-2 border border-[#E8DFC8] rounded-lg text-slate-500 hover:text-[#0B1D42] hover:bg-[#F5EFE0] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -177,7 +183,7 @@ export function AccountSettingsModal({
           </p>
         )}
         {successMsg && (
-          <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg p-3 leading-relaxed">
+          <p className="text-xs text-[#0F2D6B] bg-[#F5EFE0] border border-[#D49B28]/50 rounded-lg p-3 leading-relaxed font-medium">
             {successMsg}
           </p>
         )}
@@ -190,7 +196,7 @@ export function AccountSettingsModal({
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm"
+                className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm"
                 required
               />
             </div>
@@ -201,7 +207,7 @@ export function AccountSettingsModal({
                 type="text"
                 value={studentProfile.cohortName}
                 disabled
-                className="w-full px-3.5 py-2 border border-slate-200 bg-slate-50 text-slate-600 rounded-lg text-sm"
+                className="w-full px-3.5 py-2 border border-[#E8DFC8] bg-[#FBF7EC] text-slate-600 rounded-lg text-sm"
               />
             </div>
 
@@ -213,7 +219,7 @@ export function AccountSettingsModal({
                   value={currentAuthPassword}
                   onChange={(e) => setCurrentAuthPassword(e.target.value)}
                   placeholder="أدخل كلمة المرور الحالية"
-                  className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm"
+                  className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm"
                   required
                 />
               </div>
@@ -230,9 +236,9 @@ export function AccountSettingsModal({
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="٦ خانات فأكثر"
-                    className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm"
+                    className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm"
                   />
-                  <KeyRound className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-3" />
+                  <KeyRound className="w-3.5 h-3.5 text-[#C89020] absolute left-3 top-3" />
                 </div>
               </div>
               <div className="space-y-1">
@@ -242,7 +248,7 @@ export function AccountSettingsModal({
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="أعد كتابة كلمة المرور"
-                  className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm"
+                  className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm"
                 />
               </div>
             </div>
@@ -250,7 +256,7 @@ export function AccountSettingsModal({
             <button
               type="submit"
               disabled={busy}
-              className="w-full py-2.5 px-5 bg-[#064E3B] text-white text-sm font-medium rounded-lg hover:bg-[#053e2f] disabled:opacity-60 cursor-pointer"
+              className="w-full py-2.5 px-5 bg-[#0F2D6B] text-white text-sm font-medium rounded-lg hover:bg-[#091E4A] disabled:opacity-60 cursor-pointer"
             >
               {busy ? 'جارٍ الحفظ...' : 'حفظ بيانات الطالب'}
             </button>
@@ -260,10 +266,10 @@ export function AccountSettingsModal({
         {isAdmin && adminUnlocked && (
           <form
             onSubmit={handleSaveAdminPass}
-            className={`space-y-4 ${studentProfile ? 'pt-5 border-t border-slate-200' : ''}`}
+            className={`space-y-4 ${studentProfile ? 'pt-5 border-t border-[#E8DFC8]' : ''}`}
           >
-            <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-              <ShieldCheck className="w-4 h-4 text-[#064E3B]" />
+            <div className="flex items-center gap-2 text-sm font-bold text-[#0B1D42]">
+              <ShieldCheck className="w-4 h-4 text-[#C89020]" />
               <span>تغيير كلمة مرور المشرف الخاصة بهذا البريد</span>
             </div>
 
@@ -275,7 +281,7 @@ export function AccountSettingsModal({
                   value={newAdminPass}
                   onChange={(e) => setNewAdminPass(e.target.value)}
                   placeholder="٤ خانات فأكثر"
-                  className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm"
+                  className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm"
                   required
                 />
               </div>
@@ -286,7 +292,7 @@ export function AccountSettingsModal({
                   value={confirmAdminPass}
                   onChange={(e) => setConfirmAdminPass(e.target.value)}
                   placeholder="أعد كتابة الكلمة"
-                  className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm"
+                  className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm"
                   required
                 />
               </div>
@@ -295,7 +301,7 @@ export function AccountSettingsModal({
             <button
               type="submit"
               disabled={busy}
-              className="w-full py-2.5 px-5 border border-[#064E3B] text-[#064E3B] text-sm font-medium rounded-lg hover:bg-[#064E3B]/5 disabled:opacity-60 cursor-pointer"
+              className="w-full py-2.5 px-5 border border-[#0F2D6B] text-[#0F2D6B] text-sm font-medium rounded-lg hover:bg-[#0F2D6B]/5 disabled:opacity-60 cursor-pointer"
             >
               تحديث كلمة مرور المشرف
             </button>

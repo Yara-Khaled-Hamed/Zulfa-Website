@@ -41,31 +41,55 @@ function clampString(val: string, max: number): string {
   return val.trim().slice(0, max);
 }
 
+function isPermissionDeniedError(error: unknown): boolean {
+  const msg = (error instanceof Error ? error.message : String(error)).toLowerCase();
+  const code = ((error as { code?: string })?.code || '').toLowerCase();
+  return (
+    code.includes('permission-denied') ||
+    msg.includes('missing or insufficient permissions') ||
+    msg.includes('permission-denied') ||
+    msg.includes('permission_denied')
+  );
+}
+
 export async function checkIsAdmin(uid: string, email?: string | null): Promise<boolean> {
   const normalizedEmail = email?.trim().toLowerCase() || '';
   if (normalizedEmail === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()) return true;
-  try {
-    if (normalizedEmail) {
+  if (normalizedEmail) {
+    try {
       const emailSnap = await getDoc(doc(db, 'adminEmails', normalizedEmail));
       if (emailSnap.exists()) return true;
+    } catch (error) {
+      if (!isPermissionDeniedError(error)) {
+        handleFirestoreError(error, OperationType.GET, `adminEmails/${normalizedEmail}`);
+      }
     }
+  }
+  try {
     const snap = await getDoc(doc(db, 'admins', uid));
     return snap.exists();
   } catch (error) {
-    handleFirestoreError(error, OperationType.GET, `adminEmails/${normalizedEmail || uid}`);
+    if (isPermissionDeniedError(error)) return false;
+    handleFirestoreError(error, OperationType.GET, `admins/${uid}`);
   }
 }
 
 export async function getAdminPasswordHash(uid: string, email?: string | null): Promise<string | null> {
   const normalizedEmail = email?.trim().toLowerCase() || '';
-  try {
-    if (normalizedEmail) {
+  if (normalizedEmail) {
+    try {
       const emailSnap = await getDoc(doc(db, 'adminEmails', normalizedEmail));
       if (emailSnap.exists()) {
         const data = emailSnap.data() as Omit<AdminEmailEntry, 'id'>;
         if (data.passwordHash) return data.passwordHash;
       }
+    } catch (error) {
+      if (!isPermissionDeniedError(error)) {
+        handleFirestoreError(error, OperationType.GET, `adminEmails/${normalizedEmail}`);
+      }
     }
+  }
+  try {
     const adminSnap = await getDoc(doc(db, 'admins', uid));
     if (adminSnap.exists()) {
       const data = adminSnap.data() as Omit<AdminRecord, 'id'>;
@@ -73,6 +97,7 @@ export async function getAdminPasswordHash(uid: string, email?: string | null): 
     }
     return null;
   } catch (error) {
+    if (isPermissionDeniedError(error)) return null;
     handleFirestoreError(error, OperationType.GET, `admins/${uid}`);
   }
 }
@@ -85,13 +110,18 @@ export async function saveAdminOwnPassword(input: {
 }): Promise<string> {
   const normalizedEmail = input.email.trim().toLowerCase();
   const passwordHash = await sha256Hex(input.plainPassword.trim());
+  const rawName = (input.name || '').trim();
+  const safeName = clampString(
+    rawName.length >= 2 ? rawName : 'مشرف الأكاديمية',
+    FIELD_LIMITS.studentNameMax
+  );
   const adminRef = doc(db, 'admins', input.uid);
   try {
     const existingAdmin = await getDoc(adminRef);
     if (existingAdmin.exists()) {
       await updateDoc(adminRef, {
         email: clampString(normalizedEmail, FIELD_LIMITS.emailMax),
-        name: clampString(input.name || 'مشرف الأكاديمية', FIELD_LIMITS.studentNameMax),
+        name: safeName,
         passwordHash,
         updatedAt: serverTimestamp(),
       });
@@ -99,7 +129,7 @@ export async function saveAdminOwnPassword(input: {
       await setDoc(adminRef, {
         uid: input.uid,
         email: clampString(normalizedEmail, FIELD_LIMITS.emailMax),
-        name: clampString(input.name || 'مشرف الأكاديمية', FIELD_LIMITS.studentNameMax),
+        name: safeName,
         passwordHash,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -285,27 +315,33 @@ export async function createOrUpdateStudentProfile(input: {
 
   try {
     if (input.isUpdate) {
-      await updateDoc(doc(db, 'students', input.uid), {
+      const updatePayload: Record<string, unknown> = {
         fullName: clampString(input.fullName, FIELD_LIMITS.studentNameMax),
         cohortId: input.cohortId,
         cohortName: clampString(input.cohortName, FIELD_LIMITS.cohortNameMax),
         pinHash,
-        mustChangePassword: Boolean(input.mustChangePassword),
         updatedAt: serverTimestamp(),
-      });
+      };
+      if (typeof input.mustChangePassword === 'boolean') {
+        updatePayload.mustChangePassword = input.mustChangePassword;
+      }
+      await updateDoc(doc(db, 'students', input.uid), updatePayload);
     } else {
-      await setDoc(doc(db, 'students', input.uid), {
+      const createPayload: Record<string, unknown> = {
         uid: input.uid,
         fullName: clampString(input.fullName, FIELD_LIMITS.studentNameMax),
         email: clampString(input.email.toLowerCase(), FIELD_LIMITS.emailMax),
         cohortId: input.cohortId,
         cohortName: clampString(input.cohortName, FIELD_LIMITS.cohortNameMax),
         pinHash,
-        mustChangePassword: Boolean(input.mustChangePassword),
         status: 'active',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-      });
+      };
+      if (input.mustChangePassword) {
+        createPayload.mustChangePassword = true;
+      }
+      await setDoc(doc(db, 'students', input.uid), createPayload);
     }
     const fresh = await getStudentProfile(input.uid);
     if (!fresh) throw new Error('تعذر تحميل بيانات الطالب بعد الحفظ.');
@@ -319,14 +355,17 @@ export async function updateStudentOwnAccount(input: {
   uid: string;
   fullName: string;
   newPinPlain?: string;
+  clearMustChangePassword?: boolean;
 }): Promise<StudentProfile> {
   const path = `students/${input.uid}`;
   try {
     const payload: Record<string, unknown> = {
       fullName: clampString(input.fullName, FIELD_LIMITS.studentNameMax),
-      mustChangePassword: false,
       updatedAt: serverTimestamp(),
     };
+    if (input.clearMustChangePassword) {
+      payload.mustChangePassword = false;
+    }
     if (input.newPinPlain && input.newPinPlain.trim()) {
       payload.pinHash = await sha256Hex(input.newPinPlain.trim());
     }

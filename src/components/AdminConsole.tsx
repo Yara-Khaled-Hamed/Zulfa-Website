@@ -485,10 +485,10 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-8 py-8 space-y-8">
       {/* Header & Quick Demo Seeder */}
-      <section className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <section className="bg-white border border-[#E8DFC8] rounded-xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-1.5">
-          <p className="text-xs font-medium text-[#064E3B]">لوحة إشراف أكاديمية زلفي</p>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">
+          <p className="text-xs font-medium text-[#9E6B0D]">لوحة إشراف أكاديمية زلفي</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#0B1D42]">
             إدارة الدفعات والمحاضرات والاختبارات
           </h1>
           <p className="text-sm text-slate-600">
@@ -501,9 +501,9 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
             type="button"
             disabled={busy}
             onClick={handleSeedDemo}
-            className="inline-flex items-center gap-2 px-4 py-2.5 border border-slate-300 bg-white text-slate-800 text-xs font-medium rounded-lg hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 border border-[#DDD2B5] bg-white text-[#0B1D42] text-xs font-medium rounded-lg hover:bg-[#F5EFE0] disabled:opacity-60 cursor-pointer"
           >
-            <Database className="w-4 h-4 text-[#064E3B]" />
+            <Database className="w-4 h-4 text-[#C89020]" />
             <span>إضافة منهج تجريبي جاهز</span>
           </button>
         </div>
@@ -513,7 +513,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
         <div
           className={`p-4 rounded-xl border text-sm ${
             feedback.type === 'ok'
-              ? 'bg-emerald-50 border-emerald-200 text-[#064E3B]'
+              ? 'bg-[#F5EFE0] border-[#D49B28]/50 text-[#0F2D6B] font-medium'
               : 'bg-red-50 border-red-200 text-red-700'
           }`}
         >
@@ -522,12 +522,12 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
       )}
 
       {/* Segmented Admin Tabs */}
-      <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit max-w-full overflow-x-auto">
+      <div className="flex items-center gap-1 p-1 bg-[#F5EFE0] border border-[#E8DFC8] rounded-lg w-fit max-w-full overflow-x-auto">
         <button
           type="button"
           onClick={() => setTab('cohorts')}
           className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
-            tab === 'cohorts' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+            tab === 'cohorts' ? 'bg-white text-[#0F2D6B] shadow-sm' : 'text-slate-600 hover:text-[#0B1D42]'
           }`}
         >
           <Users className="w-4 h-4" />
@@ -537,7 +537,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
           type="button"
           onClick={() => setTab('lectures')}
           className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
-            tab === 'lectures' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+            tab === 'lectures' ? 'bg-white text-[#0F2D6B] shadow-sm' : 'text-slate-600 hover:text-[#0B1D42]'
           }`}
         >
           <BookOpen className="w-4 h-4" />
@@ -547,7 +547,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
           type="button"
           onClick={() => setTab('quizzes')}
           className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
-            tab === 'quizzes' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+            tab === 'quizzes' ? 'bg-white text-[#0F2D6B] shadow-sm' : 'text-slate-600 hover:text-[#0B1D42]'
           }`}
         >
           <CalendarClock className="w-4 h-4" />
@@ -557,7 +557,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
           type="button"
           onClick={() => setTab('students')}
           className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
-            tab === 'students' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+            tab === 'students' ? 'bg-white text-[#0F2D6B] shadow-sm' : 'text-slate-600 hover:text-[#0B1D42]'
           }`}
         >
           <ClipboardCheck className="w-4 h-4" />
@@ -568,7 +568,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
             type="button"
             onClick={() => setTab('admins')}
             className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
-              tab === 'admins' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              tab === 'admins' ? 'bg-white text-[#0F2D6B] shadow-sm' : 'text-slate-600 hover:text-[#0B1D42]'
             }`}
           >
             <ShieldCheck className="w-4 h-4" />
@@ -578,7 +578,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
       </div>
 
       {loading ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-500">
+        <div className="bg-white border border-[#E8DFC8] rounded-xl p-10 text-center text-sm text-slate-500">
           جارٍ تحميل بيانات الأكاديمية...
         </div>
       ) : (
@@ -588,17 +588,17 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               <form
                 onSubmit={handleSaveCohort}
-                className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+                className="lg:col-span-5 bg-white border border-[#E8DFC8] rounded-xl p-6 space-y-4"
               >
                 <div className="flex items-center justify-between">
-                  <h2 className="text-xl font-bold text-slate-900">
+                  <h2 className="text-xl font-bold text-[#0B1D42]">
                     {editingCohortId ? 'تعديل الدفعة' : 'إضافة دفعة جديدة'}
                   </h2>
                   {editingCohortId && (
                     <button
                       type="button"
                       onClick={resetCohortForm}
-                      className="text-xs text-slate-500 hover:text-slate-900 cursor-pointer"
+                      className="text-xs text-slate-500 hover:text-[#0F2D6B] cursor-pointer"
                     >
                       إلغاء التعديل
                     </button>
@@ -612,7 +612,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     value={cohortName}
                     onChange={(e) => setCohortName(e.target.value)}
                     placeholder="مثال: الدفعة الرابعة — العلوم الشرعية"
-                    className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm"
+                    className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm"
                     required
                   />
                 </div>
@@ -623,7 +623,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     type="text"
                     value={cohortTerm}
                     onChange={(e) => setCohortTerm(e.target.value)}
-                    className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm"
+                    className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm"
                     required
                   />
                 </div>
@@ -635,7 +635,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     value={cohortDesc}
                     onChange={(e) => setCohortDesc(e.target.value)}
                     placeholder="نبذة مختصرة عن منهج الدفعة"
-                    className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm"
+                    className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm"
                   />
                 </div>
 
@@ -668,7 +668,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                       value={cohortCodePlain}
                       onChange={(e) => setCohortCodePlain(e.target.value)}
                       placeholder="مثال: ZULFI-404"
-                      className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm font-mono"
+                      className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm font-mono"
                       required={!editingCohortId}
                     />
                   </div>
@@ -677,13 +677,13 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full py-2.5 px-5 bg-[#064E3B] text-white text-sm font-medium rounded-lg hover:bg-[#053e2f] disabled:opacity-60 cursor-pointer"
+                  className="w-full py-2.5 px-5 bg-[#0F2D6B] text-white text-sm font-medium rounded-lg hover:bg-[#091E4A] disabled:opacity-60 cursor-pointer"
                 >
                   {editingCohortId ? 'حفظ التعديلات' : 'إنشاء الدفعة'}
                 </button>
               </form>
 
-              <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl divide-y divide-slate-200">
+              <div className="lg:col-span-7 bg-white border border-[#E8DFC8] rounded-xl divide-y divide-[#E8DFC8]">
                 {cohorts.length === 0 ? (
                   <p className="p-8 text-center text-sm text-slate-500">
                     لا توجد دفعات بعد. أضف دفعة جديدة أو اضغط على "إضافة منهج تجريبي جاهز".
@@ -695,13 +695,13 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                         <div className="flex items-center gap-2 text-xs text-slate-500">
                           <span>{cohort.termLabel}</span>
                           <span aria-hidden="true">·</span>
-                          <span className={cohort.isActive ? 'text-[#064E3B] font-medium' : 'text-slate-400'}>
+                          <span className={cohort.isActive ? 'text-[#0F2D6B] font-medium' : 'text-slate-400'}>
                             {cohort.isActive ? 'نشطة' : 'مؤرشفة'}
                           </span>
                           <span aria-hidden="true">·</span>
                           <span>{cohort.requiresCode ? 'بكود انضمام' : 'تسجيل مفتوح'}</span>
                         </div>
-                        <h3 className="text-base font-bold text-slate-900">{cohort.name}</h3>
+                        <h3 className="text-base font-bold text-[#0B1D42]">{cohort.name}</h3>
                         {cohort.description && (
                           <p className="text-xs text-slate-600">{cohort.description}</p>
                         )}
@@ -719,7 +719,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                             setCohortRequiresCode(cohort.requiresCode);
                             setCohortCodePlain('');
                           }}
-                          className="p-2 border border-slate-200 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-50 cursor-pointer"
+                          className="p-2 border border-[#E8DFC8] rounded-lg text-slate-600 hover:text-[#0F2D6B] hover:bg-[#F5EFE0] cursor-pointer"
                           title="تعديل"
                         >
                           <Edit3 className="w-4 h-4" />
@@ -741,7 +741,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(cohort.id)}
-                            className="p-2 border border-slate-200 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
+                            className="p-2 border border-[#E8DFC8] rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
                             title="حذف"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -760,17 +760,17 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               <form
                 onSubmit={handleSaveLecture}
-                className="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+                className="lg:col-span-6 bg-white border border-[#E8DFC8] rounded-xl p-6 space-y-4"
               >
                 <div className="flex items-center justify-between">
-                  <h2 className="text-xl font-bold text-slate-900">
+                  <h2 className="text-xl font-bold text-[#0B1D42]">
                     {editingLectureId ? 'تعديل المحاضرة' : 'إضافة محاضرة مجدولة'}
                   </h2>
                   {editingLectureId && (
                     <button
                       type="button"
                       onClick={resetLectureForm}
-                      className="text-xs text-slate-500 hover:text-slate-900 cursor-pointer"
+                      className="text-xs text-slate-500 hover:text-[#0F2D6B] cursor-pointer"
                     >
                       إلغاء التعديل
                     </button>
@@ -783,7 +783,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     <select
                       value={lecCohortId || cohorts[0]?.id || ''}
                       onChange={(e) => setLecCohortId(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white text-sm"
+                      className="w-full px-3 py-2 border border-[#DDD2B5] rounded-lg bg-white text-sm"
                     >
                       {cohorts.map((c) => (
                         <option key={c.id} value={c.id}>
@@ -798,7 +798,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     <select
                       value={lecSubject}
                       onChange={(e) => setLecSubject(e.target.value as SubjectName)}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white text-sm"
+                      className="w-full px-3 py-2 border border-[#DDD2B5] rounded-lg bg-white text-sm"
                     >
                       {SUBJECT_OPTIONS.map((s) => (
                         <option key={s} value={s}>
@@ -816,7 +816,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     value={lecTitle}
                     onChange={(e) => setLecTitle(e.target.value)}
                     placeholder="مثال: شرح كتاب التوحيد — الدرس الأول"
-                    className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm"
+                    className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm"
                     required
                   />
                 </div>
@@ -829,7 +829,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                       value={lecLecturer}
                       onChange={(e) => setLecLecturer(e.target.value)}
                       placeholder="د. صالح التميمي"
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                      className="w-full px-3 py-2 border border-[#DDD2B5] rounded-lg text-sm"
                       required
                     />
                   </div>
@@ -841,7 +841,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                       max={500}
                       value={lecOrder}
                       onChange={(e) => setLecOrder(Number(e.target.value))}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm tabular-nums"
+                      className="w-full px-3 py-2 border border-[#DDD2B5] rounded-lg text-sm tabular-nums"
                     />
                   </div>
                   <div className="space-y-1">
@@ -852,7 +852,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                       max={600}
                       value={lecDuration}
                       onChange={(e) => setLecDuration(Number(e.target.value))}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm tabular-nums"
+                      className="w-full px-3 py-2 border border-[#DDD2B5] rounded-lg text-sm tabular-nums"
                     />
                   </div>
                 </div>
@@ -864,7 +864,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                       type="datetime-local"
                       value={lecReleaseLocal}
                       onChange={(e) => setLecReleaseLocal(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono"
+                      className="w-full px-3 py-2 border border-[#DDD2B5] rounded-lg text-sm font-mono"
                       required
                     />
                   </div>
@@ -878,7 +878,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                       value={lecVideoUrl}
                       onChange={(e) => setLecVideoUrl(e.target.value)}
                       placeholder="https://youtube.com/... أو https://t.me/channel/123"
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                      className="w-full px-3 py-2 border border-[#DDD2B5] rounded-lg text-sm"
                     />
                   </div>
                 </div>
@@ -893,8 +893,11 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     value={lecAudioUrl}
                     onChange={(e) => setLecAudioUrl(e.target.value)}
                     placeholder="https://t.me/channel/124 أو https://.../lecture.mp3"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                    className="w-full px-3 py-2 border border-[#DDD2B5] rounded-lg text-sm"
                   />
+                  <p className="text-[11px] text-slate-500">
+                    روابط قنوات تليجرام العامة (t.me/name/123) وGoogle Drive وYouTube وروابط MP3/PDF المباشرة تعمل داخل الموقع مباشرة دون خروج الطالب إلى تليجرام.
+                  </p>
                 </div>
 
                 <div className="space-y-1">
@@ -904,14 +907,14 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     value={lecSummary}
                     onChange={(e) => setLecSummary(e.target.value)}
                     placeholder="أبرز المحاور والفوائد العلمية في المحاضرة"
-                    className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm"
+                    className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm"
                   />
                 </div>
 
                 {/* Materials Attachment List */}
-                <div className="space-y-3 pt-2 border-t border-slate-100">
+                <div className="space-y-3 pt-2 border-t border-[#EFE8D5]">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-800">الماتيريال والمرفقات</span>
+                    <span className="text-xs font-semibold text-[#0B1D42]">الماتيريال والمرفقات</span>
                     <button
                       type="button"
                       onClick={() =>
@@ -919,7 +922,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                           prev.length < 10 ? [...prev, { title: '', type: 'pdf', url: '' }] : prev
                         )
                       }
-                      className="inline-flex items-center gap-1 text-xs font-medium text-[#064E3B] cursor-pointer"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#0F2D6B] cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>إضافة مرفق</span>
@@ -937,7 +940,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                           )
                         }
                         placeholder="اسم المرفق"
-                        className="col-span-5 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs"
+                        className="col-span-5 px-2.5 py-1.5 border border-[#DDD2B5] rounded-lg text-xs"
                       />
                       <select
                         value={mat.type}
@@ -948,7 +951,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                             )
                           )
                         }
-                        className="col-span-2 px-2 py-1.5 border border-slate-300 rounded-lg bg-white text-xs"
+                        className="col-span-2 px-2 py-1.5 border border-[#DDD2B5] rounded-lg bg-white text-xs"
                       >
                         <option value="pdf">PDF</option>
                         <option value="slides">عرض</option>
@@ -965,7 +968,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                           )
                         }
                         placeholder="https://t.me/... أو رابط PDF"
-                        className="col-span-4 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs"
+                        className="col-span-4 px-2.5 py-1.5 border border-[#DDD2B5] rounded-lg text-xs"
                       />
                       <button
                         type="button"
@@ -993,13 +996,13 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full py-2.5 px-5 bg-[#064E3B] text-white text-sm font-medium rounded-lg hover:bg-[#053e2f] disabled:opacity-60 cursor-pointer"
+                  className="w-full py-2.5 px-5 bg-[#0F2D6B] text-white text-sm font-medium rounded-lg hover:bg-[#091E4A] disabled:opacity-60 cursor-pointer"
                 >
                   {editingLectureId ? 'حفظ تعديلات المحاضرة' : 'حفظ المحاضرة والماتيريال'}
                 </button>
               </form>
 
-              <div className="lg:col-span-6 bg-white border border-slate-200 rounded-xl divide-y divide-slate-200">
+              <div className="lg:col-span-6 bg-white border border-[#E8DFC8] rounded-xl divide-y divide-[#E8DFC8]">
                 {lectures.length === 0 ? (
                   <p className="p-8 text-center text-sm text-slate-500">لا توجد محاضرات مضافة بعد.</p>
                 ) : (
@@ -1009,7 +1012,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                         <p className="text-xs text-slate-500 tabular-nums">
                           {cohortMap.get(lec.cohortId) || lec.cohortId} · {lec.subject} · {lec.materials.length} مرفقات
                         </p>
-                        <h3 className="text-sm font-bold text-slate-900">{lec.title}</h3>
+                        <h3 className="text-sm font-bold text-[#0B1D42]">{lec.title}</h3>
                         <p className="text-xs text-slate-600 tabular-nums">
                           موعد النزول: {formatArabicDateShort(lec.releaseAt)} · {lec.lecturerName}
                         </p>
@@ -1036,7 +1039,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                                 : [{ title: '', type: 'pdf', url: '' }]
                             );
                           }}
-                          className="p-2 border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 cursor-pointer"
+                          className="p-2 border border-[#E8DFC8] rounded-lg text-slate-600 hover:bg-[#F5EFE0] cursor-pointer"
                         >
                           <Edit3 className="w-4 h-4" />
                         </button>
@@ -1057,7 +1060,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(lec.id)}
-                            className="p-2 border border-slate-200 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
+                            className="p-2 border border-[#E8DFC8] rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1075,17 +1078,17 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               <form
                 onSubmit={handleSaveQuiz}
-                className="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+                className="lg:col-span-6 bg-white border border-[#E8DFC8] rounded-xl p-6 space-y-4"
               >
                 <div className="flex items-center justify-between">
-                  <h2 className="text-xl font-bold text-slate-900">
+                  <h2 className="text-xl font-bold text-[#0B1D42]">
                     {editingQuizId ? 'تعديل الاختبار' : 'إضافة اختبار لمحاضرة'}
                   </h2>
                   {editingQuizId && (
                     <button
                       type="button"
                       onClick={resetQuizForm}
-                      className="text-xs text-slate-500 hover:text-slate-900 cursor-pointer"
+                      className="text-xs text-slate-500 hover:text-[#0F2D6B] cursor-pointer"
                     >
                       إلغاء التعديل
                     </button>
@@ -1102,7 +1105,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                         const firstLec = lectures.find((l) => l.cohortId === e.target.value);
                         if (firstLec) setQuizLectureId(firstLec.id);
                       }}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white text-sm"
+                      className="w-full px-3 py-2 border border-[#DDD2B5] rounded-lg bg-white text-sm"
                     >
                       {cohorts.map((c) => (
                         <option key={c.id} value={c.id}>
@@ -1117,7 +1120,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     <select
                       value={quizLectureId}
                       onChange={(e) => setQuizLectureId(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white text-sm"
+                      className="w-full px-3 py-2 border border-[#DDD2B5] rounded-lg bg-white text-sm"
                     >
                       {lectures
                         .filter((l) => l.cohortId === (quizCohortId || cohorts[0]?.id))
@@ -1137,7 +1140,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     value={quizTitle}
                     onChange={(e) => setQuizTitle(e.target.value)}
                     placeholder="مثال: اختبار المحاضرة الأولى"
-                    className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm"
+                    className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm"
                     required
                   />
                 </div>
@@ -1149,7 +1152,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                       type="datetime-local"
                       value={quizOpenLocal}
                       onChange={(e) => setQuizOpenLocal(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono"
+                      className="w-full px-3 py-2 border border-[#DDD2B5] rounded-lg text-sm font-mono"
                       required
                     />
                   </div>
@@ -1159,7 +1162,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                       type="datetime-local"
                       value={quizCloseLocal}
                       onChange={(e) => setQuizCloseLocal(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono"
+                      className="w-full px-3 py-2 border border-[#DDD2B5] rounded-lg text-sm font-mono"
                       required
                     />
                   </div>
@@ -1174,7 +1177,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                       max={300}
                       value={quizDuration}
                       onChange={(e) => setQuizDuration(Number(e.target.value))}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm tabular-nums"
+                      className="w-full px-3 py-2 border border-[#DDD2B5] rounded-lg text-sm tabular-nums"
                     />
                   </div>
                   <div className="space-y-1">
@@ -1185,7 +1188,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                       max={100}
                       value={quizPassing}
                       onChange={(e) => setQuizPassing(Number(e.target.value))}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm tabular-nums"
+                      className="w-full px-3 py-2 border border-[#DDD2B5] rounded-lg text-sm tabular-nums"
                     />
                   </div>
                 </div>
@@ -1196,14 +1199,14 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     type="text"
                     value={quizInstructions}
                     onChange={(e) => setQuizInstructions(e.target.value)}
-                    className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm"
+                    className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm"
                   />
                 </div>
 
                 {/* Questions Builder */}
-                <div className="space-y-4 pt-3 border-t border-slate-100">
+                <div className="space-y-4 pt-3 border-t border-[#EFE8D5]">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-800">
+                    <span className="text-xs font-semibold text-[#0B1D42]">
                       أسئلة الاختبار ({quizQuestions.length})
                     </span>
                     <button
@@ -1215,7 +1218,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                             : prev
                         )
                       }
-                      className="inline-flex items-center gap-1 text-xs font-medium text-[#064E3B] cursor-pointer"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#0F2D6B] cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>إضافة سؤال</span>
@@ -1223,9 +1226,9 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                   </div>
 
                   {quizQuestions.map((q, qIdx) => (
-                    <div key={qIdx} className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-3">
+                    <div key={qIdx} className="p-4 bg-[#FBF7EC] border border-[#E8DFC8] rounded-lg space-y-3">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[#064E3B] tabular-nums">
+                        <span className="text-xs font-bold text-[#0F2D6B] tabular-nums">
                           سؤال {qIdx + 1}
                         </span>
                         {quizQuestions.length > 1 && (
@@ -1251,7 +1254,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                           )
                         }
                         placeholder="نص السؤال"
-                        className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white text-xs"
+                        className="w-full px-3 py-2 border border-[#DDD2B5] rounded-lg bg-white text-xs"
                         required
                       />
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1288,7 +1291,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                                 )
                               }
                               placeholder={`الخيار ${optIdx + 1}`}
-                              className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-xs"
+                              className="w-full px-2.5 py-1.5 border border-[#DDD2B5] rounded-lg bg-white text-xs"
                             />
                           </div>
                         ))}
@@ -1309,13 +1312,13 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full py-2.5 px-5 bg-[#064E3B] text-white text-sm font-medium rounded-lg hover:bg-[#053e2f] disabled:opacity-60 cursor-pointer"
+                  className="w-full py-2.5 px-5 bg-[#0F2D6B] text-white text-sm font-medium rounded-lg hover:bg-[#091E4A] disabled:opacity-60 cursor-pointer"
                 >
                   {editingQuizId ? 'حفظ تعديلات الاختبار' : 'اعتماد ونشر الاختبار'}
                 </button>
               </form>
 
-              <div className="lg:col-span-6 bg-white border border-slate-200 rounded-xl divide-y divide-slate-200">
+              <div className="lg:col-span-6 bg-white border border-[#E8DFC8] rounded-xl divide-y divide-[#E8DFC8]">
                 {quizzes.length === 0 ? (
                   <p className="p-8 text-center text-sm text-slate-500">لا توجد اختبارات مضافة بعد.</p>
                 ) : (
@@ -1325,7 +1328,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                         <p className="text-xs text-slate-500 tabular-nums">
                           {cohortMap.get(q.cohortId) || q.cohortId} · {q.questions.length} أسئلة
                         </p>
-                        <h3 className="text-sm font-bold text-slate-900">{q.title}</h3>
+                        <h3 className="text-sm font-bold text-[#0B1D42]">{q.title}</h3>
                         <p className="text-xs text-slate-600 tabular-nums">
                           يفتح: {formatArabicDateShort(q.openAt)} — يغلق: {formatArabicDateShort(q.closeAt)}
                         </p>
@@ -1346,7 +1349,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                             setQuizPublished(q.isPublished);
                             setQuizQuestions(q.questions);
                           }}
-                          className="p-2 border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 cursor-pointer"
+                          className="p-2 border border-[#E8DFC8] rounded-lg text-slate-600 hover:bg-[#F5EFE0] cursor-pointer"
                         >
                           <Edit3 className="w-4 h-4" />
                         </button>
@@ -1367,7 +1370,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(q.id)}
-                            className="p-2 border border-slate-200 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
+                            className="p-2 border border-[#E8DFC8] rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1384,12 +1387,12 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
           {tab === 'students' && (
             <div className="space-y-8">
               {/* Bulk Excel Import Card */}
-              <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+              <div className="bg-white border border-[#E8DFC8] rounded-xl p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#EFE8D5] pb-4">
                   <div className="flex items-start gap-3">
-                    <FileSpreadsheet className="w-5 h-5 text-[#064E3B] shrink-0 mt-0.5" />
+                    <FileSpreadsheet className="w-5 h-5 text-[#C89020] shrink-0 mt-0.5" />
                     <div className="space-y-1">
-                      <h2 className="text-lg font-bold text-slate-900">
+                      <h2 className="text-lg font-bold text-[#0B1D42]">
                         استيراد أسماء وبريد الطلبة من شيت إكسل (Excel / CSV)
                       </h2>
                       <p className="text-xs text-slate-600 leading-relaxed">
@@ -1408,7 +1411,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     <select
                       value={importCohortId || cohorts[0]?.id || ''}
                       onChange={(e) => setImportCohortId(e.target.value)}
-                      className="w-full px-3.5 py-2 border border-slate-300 rounded-lg bg-white text-sm"
+                      className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg bg-white text-sm"
                     >
                       {cohorts.map((c) => (
                         <option key={c.id} value={c.id}>
@@ -1422,14 +1425,14 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     <label className="block text-xs font-medium text-slate-700">
                       ملف الطلبة (.xlsx / .xls / .csv)
                     </label>
-                    <label className="flex items-center justify-between gap-3 px-4 py-2 border border-dashed border-slate-300 rounded-lg bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs text-slate-700">
+                    <label className="flex items-center justify-between gap-3 px-4 py-2 border border-dashed border-[#DDD2B5] rounded-lg bg-[#FBF7EC] hover:bg-[#F5EFE0] cursor-pointer text-xs text-slate-700">
                       <span className="inline-flex items-center gap-2 truncate">
-                        <Upload className="w-4 h-4 text-[#064E3B] shrink-0" />
+                        <Upload className="w-4 h-4 text-[#C89020] shrink-0" />
                         <span className="truncate">
                           {excelFileName || 'اضغط لاختيار ملف الإكسل من جهازك'}
                         </span>
                       </span>
-                      <span className="text-[#064E3B] font-medium shrink-0">استعراض</span>
+                      <span className="text-[#0F2D6B] font-medium shrink-0">استعراض</span>
                       <input
                         type="file"
                         accept=".xlsx,.xls,.csv"
@@ -1441,12 +1444,12 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                 </div>
 
                 {parsedExcelRows.length > 0 && (
-                  <div className="border border-slate-200 rounded-lg overflow-hidden space-y-3 bg-slate-50/60 p-4">
+                  <div className="border border-[#E8DFC8] rounded-lg overflow-hidden space-y-3 bg-[#FBF7EC] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <p className="text-xs font-medium text-slate-800">
-                        تمت قراءة <span className="font-bold text-[#064E3B] tabular-nums">{parsedExcelRows.length}</span> طالب صالح للتسجيل
+                      <p className="text-xs font-medium text-[#0B1D42]">
+                        تمت قراءة <span className="font-bold text-[#0F2D6B] tabular-nums">{parsedExcelRows.length}</span> طالب صالح للتسجيل
                         {excelInvalidCount > 0 && (
-                          <span className="text-amber-700 mr-2">
+                          <span className="text-[#9E6B0D] mr-2">
                             (وتجاوز {excelInvalidCount} صف غير مكتمل)
                           </span>
                         )}
@@ -1455,7 +1458,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                         type="button"
                         disabled={busy || cohorts.length === 0}
                         onClick={handleConfirmExcelImport}
-                        className="px-4 py-2 bg-[#064E3B] text-white text-xs font-medium rounded-lg hover:bg-[#053e2f] disabled:opacity-60 cursor-pointer"
+                        className="px-4 py-2 bg-[#0F2D6B] text-white text-xs font-medium rounded-lg hover:bg-[#091E4A] disabled:opacity-60 cursor-pointer"
                       >
                         {busy
                           ? 'جارٍ تسجيل الطلبة...'
@@ -1463,20 +1466,20 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                       </button>
                     </div>
 
-                    <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
+                    <div className="bg-white border border-[#E8DFC8] rounded-lg overflow-x-auto">
                       <table className="w-full text-right text-xs">
-                        <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                        <thead className="bg-[#FBF7EC] border-b border-[#E8DFC8] text-slate-600">
                           <tr>
                             <th className="py-2 px-3 font-semibold">#</th>
                             <th className="py-2 px-3 font-semibold">اسم الطالب</th>
                             <th className="py-2 px-3 font-semibold">البريد الإلكتروني</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-200">
+                        <tbody className="divide-y divide-[#EFE8D5]">
                           {parsedExcelRows.slice(0, 8).map((row, idx) => (
                             <tr key={`${row.email}-${idx}`}>
                               <td className="py-2 px-3 text-slate-500 tabular-nums">{idx + 1}</td>
-                              <td className="py-2 px-3 font-medium text-slate-900">{row.fullName}</td>
+                              <td className="py-2 px-3 font-medium text-[#0B1D42]">{row.fullName}</td>
                               <td className="py-2 px-3 font-mono text-slate-600" dir="ltr">
                                 {row.email}
                               </td>
@@ -1485,7 +1488,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                         </tbody>
                       </table>
                       {parsedExcelRows.length > 8 && (
-                        <p className="px-3 py-2 text-[11px] text-slate-500 border-t border-slate-100">
+                        <p className="px-3 py-2 text-[11px] text-slate-500 border-t border-[#EFE8D5]">
                           ... و {parsedExcelRows.length - 8} طالب آخر سيتم تسجيلهم في نفس الدفعة.
                         </p>
                       )}
@@ -1496,15 +1499,15 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
 
               {/* Pre-enrolled Excel Students Table */}
               {preEnrolledList.length > 0 && (
-                <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
-                  <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-                    <h2 className="text-lg font-bold text-slate-900">
+                <div className="bg-white border border-[#E8DFC8] rounded-xl overflow-x-auto">
+                  <div className="px-6 py-4 border-b border-[#E8DFC8] flex items-center justify-between">
+                    <h2 className="text-lg font-bold text-[#0B1D42]">
                       قائمة الطلبة المرفوعة من الإكسل (كلمة المرور الافتراضية: 123456)
                     </h2>
                     <span className="text-xs text-slate-500 tabular-nums">{preEnrolledList.length} سجل</span>
                   </div>
                   <table className="w-full text-right text-sm">
-                    <thead className="bg-slate-50 border-b border-slate-200 text-xs text-slate-600">
+                    <thead className="bg-[#FBF7EC] border-b border-[#E8DFC8] text-xs text-slate-600">
                       <tr>
                         <th className="py-3 px-5 font-semibold">الاسم</th>
                         <th className="py-3 px-5 font-semibold">البريد الإلكتروني</th>
@@ -1513,10 +1516,10 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                         <th className="py-3 px-5 font-semibold">حذف</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200">
+                    <tbody className="divide-y divide-[#EFE8D5]">
                       {preEnrolledList.map((entry) => (
                         <tr key={entry.id}>
-                          <td className="py-3 px-5 font-medium text-slate-900">{entry.fullName}</td>
+                          <td className="py-3 px-5 font-medium text-[#0B1D42]">{entry.fullName}</td>
                           <td className="py-3 px-5 font-mono text-xs text-slate-600" dir="ltr">
                             {entry.email}
                           </td>
@@ -1525,8 +1528,8 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                             <span
                               className={
                                 entry.status === 'claimed'
-                                  ? 'text-[#064E3B] font-medium'
-                                  : 'text-amber-700 font-medium'
+                                  ? 'text-[#0F2D6B] font-medium'
+                                  : 'text-[#9E6B0D] font-medium'
                               }
                             >
                               {entry.status === 'claimed'
@@ -1541,7 +1544,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                                 await deletePreEnrolledStudent(entry.id);
                                 await loadAllAdminData();
                               }}
-                              className="p-1.5 border border-slate-200 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
+                              className="p-1.5 border border-[#E8DFC8] rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
                               title="حذف السجل"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -1554,16 +1557,16 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                 </div>
               )}
 
-              <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
-                <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-                  <h2 className="text-lg font-bold text-slate-900">الطلبة المسجلون</h2>
+              <div className="bg-white border border-[#E8DFC8] rounded-xl overflow-x-auto">
+                <div className="px-6 py-4 border-b border-[#E8DFC8] flex items-center justify-between">
+                  <h2 className="text-lg font-bold text-[#0B1D42]">الطلبة المسجلون</h2>
                   <span className="text-xs text-slate-500 tabular-nums">{students.length} طالب</span>
                 </div>
                 {students.length === 0 ? (
                   <p className="p-8 text-center text-sm text-slate-500">لا يوجد طلبة مسجلون بعد.</p>
                 ) : (
                   <table className="w-full text-right text-sm">
-                    <thead className="bg-slate-50 border-b border-slate-200 text-xs text-slate-600">
+                    <thead className="bg-[#FBF7EC] border-b border-[#E8DFC8] text-xs text-slate-600">
                       <tr>
                         <th className="py-3 px-5 font-semibold">الاسم</th>
                         <th className="py-3 px-5 font-semibold">البريد (Gmail)</th>
@@ -1572,10 +1575,10 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                         <th className="py-3 px-5 font-semibold">إجراء</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200">
+                    <tbody className="divide-y divide-[#EFE8D5]">
                       {students.map((st) => (
                         <tr key={st.id}>
-                          <td className="py-3.5 px-5 font-medium text-slate-900">{st.fullName}</td>
+                          <td className="py-3.5 px-5 font-medium text-[#0B1D42]">{st.fullName}</td>
                           <td className="py-3.5 px-5 font-mono text-xs text-slate-600" dir="ltr">
                             {st.email}
                           </td>
@@ -1583,7 +1586,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                           <td className="py-3.5 px-5">
                             <span
                               className={`text-xs font-medium ${
-                                st.status === 'active' ? 'text-[#064E3B]' : 'text-red-700'
+                                st.status === 'active' ? 'text-[#0F2D6B]' : 'text-red-700'
                               }`}
                             >
                               {st.status === 'active' ? 'نشط' : 'موقوف'}
@@ -1599,7 +1602,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                                 );
                                 await loadAllAdminData();
                               }}
-                              className="text-xs font-medium text-slate-700 hover:text-[#064E3B] underline cursor-pointer"
+                              className="text-xs font-medium text-slate-700 hover:text-[#0F2D6B] underline cursor-pointer"
                             >
                               {st.status === 'active' ? 'إيقاف مؤقت' : 'تفعيل الحساب'}
                             </button>
@@ -1611,16 +1614,16 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                 )}
               </div>
 
-              <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
-                <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-                  <h2 className="text-lg font-bold text-slate-900">نتائج تسليم الاختبارات</h2>
+              <div className="bg-white border border-[#E8DFC8] rounded-xl overflow-x-auto">
+                <div className="px-6 py-4 border-b border-[#E8DFC8] flex items-center justify-between">
+                  <h2 className="text-lg font-bold text-[#0B1D42]">نتائج تسليم الاختبارات</h2>
                   <span className="text-xs text-slate-500 tabular-nums">{submissions.length} تسليم</span>
                 </div>
                 {submissions.length === 0 ? (
                   <p className="p-8 text-center text-sm text-slate-500">لا توجد نتائج اختبارات بعد.</p>
                 ) : (
                   <table className="w-full text-right text-sm">
-                    <thead className="bg-slate-50 border-b border-slate-200 text-xs text-slate-600">
+                    <thead className="bg-[#FBF7EC] border-b border-[#E8DFC8] text-xs text-slate-600">
                       <tr>
                         <th className="py-3 px-5 font-semibold">الطالب</th>
                         <th className="py-3 px-5 font-semibold">الدفعة</th>
@@ -1628,12 +1631,12 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                         <th className="py-3 px-5 font-semibold">الدرجة</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200">
+                    <tbody className="divide-y divide-[#EFE8D5]">
                       {submissions.map((sub) => {
                         const quiz = quizzes.find((q) => q.id === sub.quizId);
                         return (
                           <tr key={sub.id}>
-                            <td className="py-3.5 px-5 font-medium text-slate-900">
+                            <td className="py-3.5 px-5 font-medium text-[#0B1D42]">
                               {sub.studentName}
                             </td>
                             <td className="py-3.5 px-5 text-slate-600">
@@ -1642,9 +1645,9 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                             <td className="py-3.5 px-5 text-slate-700">
                               {quiz?.title || sub.quizId}
                             </td>
-                            <td className="py-3.5 px-5 tabular-nums font-bold text-[#064E3B]">
+                            <td className="py-3.5 px-5 tabular-nums font-bold text-[#0F2D6B]">
                               <span className="inline-flex items-center gap-1.5">
-                                <CheckCircle2 className="w-4 h-4" />
+                                <CheckCircle2 className="w-4 h-4 text-[#C89020]" />
                                 <span>
                                   {sub.score}% ({sub.correctCount}/{sub.totalQuestions})
                                 </span>
@@ -1693,9 +1696,9 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     setBusy(false);
                   }
                 }}
-                className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+                className="lg:col-span-5 bg-white border border-[#E8DFC8] rounded-xl p-6 space-y-4"
               >
-                <h2 className="text-xl font-bold text-slate-900">إضافة مشرف جديد بالبريد</h2>
+                <h2 className="text-xl font-bold text-[#0B1D42]">إضافة مشرف جديد بالبريد</h2>
                 <p className="text-xs text-slate-600 leading-relaxed">
                   فقط المشرف الأساسي والبريد المضاف في هذه القائمة يُسمح لهم بالدخول إلى لوحة الإدارة بعد إدخال كلمة المرور المحددة لكل بريد.
                 </p>
@@ -1708,7 +1711,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     value={newAdminEmail}
                     onChange={(e) => setNewAdminEmail(e.target.value)}
                     placeholder="supervisor@gmail.com"
-                    className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm"
+                    className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm"
                     required
                   />
                 </div>
@@ -1722,7 +1725,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     value={newAdminPassword}
                     onChange={(e) => setNewAdminPassword(e.target.value)}
                     placeholder="كلمة مرور فتح تبويب الإدارة"
-                    className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm"
+                    className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm"
                     required
                   />
                 </div>
@@ -1734,24 +1737,24 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     value={newAdminNote}
                     onChange={(e) => setNewAdminNote(e.target.value)}
                     placeholder="مثال: مشرف الدفعة الثانية"
-                    className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm"
+                    className="w-full px-3.5 py-2 border border-[#DDD2B5] rounded-lg text-sm"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full py-2.5 px-5 bg-[#064E3B] text-white text-sm font-medium rounded-lg hover:bg-[#053e2f] disabled:opacity-60 cursor-pointer"
+                  className="w-full py-2.5 px-5 bg-[#0F2D6B] text-white text-sm font-medium rounded-lg hover:bg-[#091E4A] disabled:opacity-60 cursor-pointer"
                 >
                   إضافة إلى قائمة المشرفين
                 </button>
               </form>
 
-              <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl divide-y divide-slate-200">
+              <div className="lg:col-span-7 bg-white border border-[#E8DFC8] rounded-xl divide-y divide-[#E8DFC8]">
                 <div className="p-5 flex items-center justify-between gap-4">
                   <div className="space-y-0.5">
-                    <p className="text-xs font-medium text-[#064E3B]">المشرف الأساسي (دائم)</p>
-                    <p className="text-sm font-mono text-slate-900" dir="ltr">
+                    <p className="text-xs font-medium text-[#9E6B0D]">المشرف الأساسي (دائم)</p>
+                    <p className="text-sm font-mono text-[#0B1D42]" dir="ltr">
                       {BOOTSTRAPPED_ADMIN_EMAIL}
                     </p>
                   </div>
@@ -1767,13 +1770,13 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                     <div key={entry.id} className="p-5 space-y-3">
                       <div className="flex items-center justify-between gap-4">
                         <div className="space-y-0.5">
-                          <p className="text-sm font-mono text-slate-900" dir="ltr">
+                          <p className="text-sm font-mono text-[#0B1D42]" dir="ltr">
                             {entry.email}
                           </p>
                           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                             {entry.note && <span>{entry.note}</span>}
                             {entry.note && <span aria-hidden="true">·</span>}
-                            <span className={entry.passwordHash ? 'text-[#064E3B]' : 'text-amber-700'}>
+                            <span className={entry.passwordHash ? 'text-[#0F2D6B]' : 'text-[#9E6B0D]'}>
                               {entry.passwordHash ? 'كلمة مرور معيّنة' : 'بدون كلمة مرور (سيُنشئها عند الدخول)'}
                             </span>
                           </div>
@@ -1788,10 +1791,10 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                               );
                               setEditingAdminPass('');
                             }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#E8DFC8] rounded-lg text-xs font-medium text-[#0B1D42] hover:bg-[#F5EFE0] cursor-pointer"
                             title="تعيين أو تغيير كلمة المرور"
                           >
-                            <KeyRound className="w-3.5 h-3.5" />
+                            <KeyRound className="w-3.5 h-3.5 text-[#C89020]" />
                             <span>كلمة المرور</span>
                           </button>
                           <button
@@ -1800,7 +1803,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                               await removeAdminEmail(entry.email);
                               await loadAllAdminData();
                             }}
-                            className="p-2 border border-slate-200 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
+                            className="p-2 border border-[#E8DFC8] rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
                             title="إزالة الصلاحية"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -1809,13 +1812,13 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                       </div>
 
                       {editingAdminEmail === entry.email && (
-                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#EFE8D5]">
                           <input
                             type="password"
                             value={editingAdminPass}
                             onChange={(e) => setEditingAdminPass(e.target.value)}
                             placeholder="كلمة مرور جديدة (٤ خانات فأكثر)"
-                            className="flex-1 min-w-[200px] px-3 py-1.5 border border-slate-300 rounded-lg text-xs"
+                            className="flex-1 min-w-[200px] px-3 py-1.5 border border-[#DDD2B5] rounded-lg text-xs"
                           />
                           <button
                             type="button"
@@ -1844,7 +1847,7 @@ export function AdminConsole({ onDataChanged }: AdminConsoleProps) {
                                 setBusy(false);
                               }
                             }}
-                            className="px-3.5 py-1.5 bg-[#064E3B] text-white text-xs font-medium rounded-lg hover:bg-[#053e2f] cursor-pointer"
+                            className="px-3.5 py-1.5 bg-[#0F2D6B] text-white text-xs font-medium rounded-lg hover:bg-[#091E4A] cursor-pointer"
                           >
                             حفظ
                           </button>
